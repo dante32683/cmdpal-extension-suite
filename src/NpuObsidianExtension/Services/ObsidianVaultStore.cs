@@ -417,7 +417,7 @@ internal sealed partial class ObsidianVaultStore
         string current = File.ReadAllText(note.AbsolutePath, Encoding.UTF8);
         string separator = current.EndsWith('\n') ? "" : Environment.NewLine;
         string appended = current + separator + text.Trim() + Environment.NewLine;
-        WriteAtomic(note.AbsolutePath, appended);
+        WriteAtomic(note.AbsolutePath, appended, overwrite: true);
     }
 
     internal static ObsidianNote ParseMarkdown(string absolutePath, string vaultPath, string markdown, DateTime lastModifiedUtc)

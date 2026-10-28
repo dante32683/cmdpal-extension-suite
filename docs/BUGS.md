@@ -8,6 +8,13 @@ No known implementation defects are currently open. Host-only AI and COM behavio
 still requires the manual acceptance described in `RUNBOOK.md`; that boundary is a
 verification limitation, not an unconfirmed bug.
 
+## Resolved on 2026-10-28
+
+- Obsidian "Append to note" always failed: `AppendToNote` wrote through `WriteAtomic`,
+  whose default `overwrite: false` refuses to replace a file that exists, and the note
+  always exists there. It now passes `overwrite: true`. Found during the shared
+  `AtomicFile` refactor.
+
 ## Resolved on 2026-10-03
 
 - Media Controls showed no app icon for classic desktop players such as Spotify. Windows
