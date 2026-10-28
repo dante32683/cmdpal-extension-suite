@@ -203,6 +203,7 @@ Dock buttons that open system UI should use the state-toggle pattern documented 
 Use shared libraries when behavior is genuinely common:
 
 - `src/NpuTools.Shared` currently serves the NPU extension family.
+- `NpuTools.Common.AtomicFile` (in `src/NpuTools.Shared/AtomicFile.cs`) is the one way to replace a file's contents. Keepers and `NpuTools.Tests` do not reference the shared project; they compile this file with a linked `Compile Include`, the same as other shared source.
 - Future cross-extension helpers should live in a neutral shared project only after at least two extensions need them.
 
 Avoid moving project-specific services into shared code too early. Shared code should reduce real duplication, not hide domain behavior.

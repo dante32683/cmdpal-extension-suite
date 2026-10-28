@@ -488,7 +488,7 @@ This follows the `\uXXXX`-via-code convention (no pasted glyphs) while eliminati
 - Instantiate services **once** in `CommandProvider` and pass by reference with constructor injection.
 - Services should not reference Command Palette SDK types. They expose domain models, events, properties, and commands that pages consume.
 - Methods that do not touch instance state can get `[SuppressMessage("Performance", "CA1822")]` rather than being made `static` when uniform service call sites matter.
-- File-backed state should use atomic writes and normalized reads.
+- File-backed state should use atomic writes and normalized reads. Write through `NpuTools.Common.AtomicFile` rather than a hand-rolled temp file and `File.Move`.
 - Volatile metrics use rolling averages rather than instant readings:
   - Background timer fires every 5 s.
   - Ring buffer of 3 slots gives a 15 s window.
