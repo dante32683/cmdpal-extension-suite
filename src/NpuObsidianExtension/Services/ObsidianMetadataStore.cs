@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NpuTools.Common;
 using NpuTools.Obsidian.Models;
 using NpuTools.Obsidian.Shared;
 
@@ -159,10 +160,7 @@ internal sealed class ObsidianMetadataStore
         try
         {
             string path = IndexPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_index, ObsidianJsonContext.Default.ObsidianVaultIndex));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_index, ObsidianJsonContext.Default.ObsidianVaultIndex));
         }
         catch (Exception ex)
         {

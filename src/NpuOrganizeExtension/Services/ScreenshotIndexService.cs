@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using NpuTools.Common;
 using NpuTools.Organize.Models;
 
 namespace NpuTools.Organize.Services;
@@ -233,16 +234,13 @@ internal sealed partial class ScreenshotIndexService : IDisposable
         try
         {
             try { mutex.WaitOne(); } catch (AbandonedMutexException) { }
-            Directory.CreateDirectory(Path.GetDirectoryName(IndexPath)!);
             List<ScreenshotIndexEntry> snapshot;
             lock (_lock)
             {
                 snapshot = new List<ScreenshotIndexEntry>(_entries.Values);
             }
             string json = JsonSerializer.Serialize(snapshot, IndexJsonContext.Default.ListScreenshotIndexEntry);
-            string tmp = $"{IndexPath}.{Environment.ProcessId}.{DateTime.UtcNow.Ticks}.tmp";
-            await File.WriteAllTextAsync(tmp, json, cancellationToken).ConfigureAwait(false);
-            File.Move(tmp, IndexPath, overwrite: true);
+            await AtomicFile.WriteAllTextAsync(IndexPath, json, cancellationToken: cancellationToken).ConfigureAwait(false);
             lock (_lock)
             {
                 _lastWriteTime = File.GetLastWriteTimeUtc(IndexPath);

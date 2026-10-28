@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NpuTools.Common;
 
 namespace NpuTools.Clipboard.Data;
 
@@ -70,10 +71,7 @@ public sealed class ClipboardSettingsStore
         try
         {
             string path = ClipboardPaths.SettingsPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.{DateTime.UtcNow.Ticks}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_settings, ClipboardJsonContext.Default.ClipboardAppSettings));
-            File.Move(tmp, path, overwrite: true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_settings, ClipboardJsonContext.Default.ClipboardAppSettings));
         }
         catch (Exception ex)
         {

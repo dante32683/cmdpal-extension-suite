@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
+using NpuTools.Common;
 
 namespace NpuAwakeKeeper;
 
@@ -271,12 +272,8 @@ internal static class Program
         return File.ReadAllText(path);
     }
 
-    private static void AtomicWriteJson(string filePath, object value)
-    {
-        string tmp = $"{filePath}.{Environment.ProcessId}.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(value, JsonOptions));
-        File.Move(tmp, filePath, true);
-    }
+    private static void AtomicWriteJson(string filePath, object value) =>
+        AtomicFile.WriteAllText(filePath, JsonSerializer.Serialize(value, JsonOptions));
 
     private readonly record struct AwakeDecision(bool IsActive, uint Flags, string? Reason);
 

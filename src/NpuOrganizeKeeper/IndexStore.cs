@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NpuTools.Common;
 
 namespace NpuOrganizeKeeper;
 
@@ -55,17 +56,7 @@ internal sealed class OrganizeIndexStore
             }
 
             entries.Add(existing);
-            Directory.CreateDirectory(Path.GetDirectoryName(IndexPath)!);
-            string tmp = $"{IndexPath}.{Environment.ProcessId}.{DateTime.UtcNow.Ticks}.tmp";
-            try
-            {
-                File.WriteAllText(tmp, JsonSerializer.Serialize(entries, JsonOptions));
-                File.Move(tmp, IndexPath, overwrite: true);
-            }
-            finally
-            {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-            }
+            AtomicFile.WriteAllText(IndexPath, JsonSerializer.Serialize(entries, JsonOptions));
         }
         finally
         {

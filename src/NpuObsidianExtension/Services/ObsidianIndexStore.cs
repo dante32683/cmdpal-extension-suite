@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using NpuTools.Common;
 using NpuTools.Obsidian.Models;
 
 namespace NpuTools.Obsidian.Services;
@@ -336,10 +337,7 @@ internal sealed partial class ObsidianIndexStore
         try
         {
             string path = IndexFilePath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(entries, IndexJsonContext.Default.ListObsidianIndexEntry));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(entries, IndexJsonContext.Default.ListObsidianIndexEntry));
         }
         catch (Exception ex)
         {

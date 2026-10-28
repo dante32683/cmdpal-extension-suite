@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using NpuTools.Common;
 using NpuTools.DevToolbox.Models;
 using NpuTools.DevToolbox.Shared;
 
@@ -58,10 +59,7 @@ internal sealed class DevToolboxSettingsStore
         try
         {
             string path = DevToolboxPaths.SettingsPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_settings, DevToolboxJsonContext.Default.DevToolboxSettings));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_settings, DevToolboxJsonContext.Default.DevToolboxSettings));
         }
         catch (Exception ex)
         {

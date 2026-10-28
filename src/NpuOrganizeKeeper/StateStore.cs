@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Security.Cryptography;
 using System.Text;
+using NpuTools.Common;
 
 namespace NpuOrganizeKeeper;
 
@@ -170,22 +171,8 @@ internal sealed class StateStore
         catch { /* best-effort */ }
     }
 
-    private static void AtomicWriteJson(string filePath, object value)
-    {
-        string dir = Path.GetDirectoryName(filePath)!;
-        Directory.CreateDirectory(dir);
-        string tmp = $"{filePath}.{Environment.ProcessId}.{DateTime.UtcNow.Ticks}.tmp";
-        try
-        {
-            File.WriteAllText(tmp, JsonSerializer.Serialize(value, JsonOptions));
-            File.Move(tmp, filePath, overwrite: true);
-        }
-        catch
-        {
-            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* ignore */ }
-            throw;
-        }
-    }
+    private static void AtomicWriteJson(string filePath, object value) =>
+        AtomicFile.WriteAllText(filePath, JsonSerializer.Serialize(value, JsonOptions));
 
     private string StateMutexName()
     {

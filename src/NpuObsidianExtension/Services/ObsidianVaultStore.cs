@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.VisualBasic.FileIO;
+using NpuTools.Common;
 using NpuTools.Obsidian.Models;
 
 namespace NpuTools.Obsidian.Services;
@@ -416,7 +417,7 @@ internal sealed partial class ObsidianVaultStore
         string current = File.ReadAllText(note.AbsolutePath, Encoding.UTF8);
         string separator = current.EndsWith('\n') ? "" : Environment.NewLine;
         string appended = current + separator + text.Trim() + Environment.NewLine;
-        WriteAtomic(note.AbsolutePath, appended);
+        WriteAtomic(note.AbsolutePath, appended, overwrite: true);
     }
 
     internal static ObsidianNote ParseMarkdown(string absolutePath, string vaultPath, string markdown, DateTime lastModifiedUtc)
@@ -511,9 +512,5 @@ internal sealed partial class ObsidianVaultStore
     }
 
     private static void WriteAtomic(string path, string content, bool overwrite = false)
-    {
-        string tmp = $"{path}.{Environment.ProcessId}.tmp";
-        File.WriteAllText(tmp, content, Encoding.UTF8);
-        File.Move(tmp, path, overwrite);
-    }
+        => AtomicFile.WriteAllText(path, content, overwrite, Encoding.UTF8);
 }

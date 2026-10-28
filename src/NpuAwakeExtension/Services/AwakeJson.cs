@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using NpuTools.Common;
 
 namespace NpuTools.Awake.Services;
 
@@ -22,10 +23,5 @@ internal static class AwakeJson
     }
 
     public static void AtomicWrite<T>(string path, T value, JsonTypeInfo<T> typeInfo)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string tmp = $"{path}.{Environment.ProcessId}.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(value, typeInfo));
-        File.Move(tmp, path, true);
-    }
+        => AtomicFile.WriteAllText(path, JsonSerializer.Serialize(value, typeInfo));
 }

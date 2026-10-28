@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NpuTools.Common;
 using NpuTools.Notes.Models;
 using NpuTools.Notes.Shared;
 
@@ -160,11 +161,8 @@ internal sealed class NotesIndexStore
             if (string.IsNullOrWhiteSpace(_loadedRoot))
                 return;
 
-            Directory.CreateDirectory(_loadedRoot);
             string path = IndexPath(_loadedRoot);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_index, NotesJsonContext.Default.NotesIndex));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_index, NotesJsonContext.Default.NotesIndex));
         }
         catch (Exception ex)
         {

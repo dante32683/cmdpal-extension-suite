@@ -72,6 +72,8 @@
     <!-- ActionCenter: registry-backed virtual desktop reader (no WinRT/MSIX dependencies) -->
     <Compile Include="..\ActionCenterExtension\Services\VirtualDesktopReader.cs" Link="ActionCenter\VirtualDesktopReader.cs" />
     <Compile Include="..\ActionCenterExtension\Services\DockLabel.cs" Link="ActionCenter\DockLabel.cs" />
+    <!-- Shared: atomic file replacement helper used by every store and keeper -->
+    <Compile Include="..\NpuTools.Shared\AtomicFile.cs" Link="Common\AtomicFile.cs" />
     <!-- Awake: JSON serialization types (no WinRT/MSIX dependencies) -->
     <Compile Include="..\NpuAwakeExtension\Models\AwakeModels.cs" Link="Awake\AwakeModels.cs" />
     <Compile Include="..\NpuAwakeExtension\Services\AwakeTime.cs" Link="Awake\AwakeTime.cs" />

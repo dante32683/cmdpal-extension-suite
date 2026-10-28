@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using NpuTools.Common;
 
 namespace NpuTools.Clipboard.Data;
 
@@ -361,10 +362,7 @@ public sealed class ClipboardStore
         try
         {
             string path = _historyPath;
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.{DateTime.UtcNow.Ticks}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_entries, ClipboardJsonContext.Default.ListClipboardEntry));
-            File.Move(tmp, path, overwrite: true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_entries, ClipboardJsonContext.Default.ListClipboardEntry));
             // Force a fresh mtime so EnsureFresh reliably detects this write.
             // File.WriteAllText + File.Move can land on the same NTFS mtime as the previous
             // file (same millisecond) which would make the change invisible to the

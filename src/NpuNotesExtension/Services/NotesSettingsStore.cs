@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using NpuTools.Common;
 using NpuTools.Notes.Models;
 using NpuTools.Notes.Shared;
 
@@ -61,10 +62,7 @@ internal sealed class NotesSettingsStore
         try
         {
             string path = NotesPaths.SettingsPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_settings, NotesJsonContext.Default.NotesAppSettings));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_settings, NotesJsonContext.Default.NotesAppSettings));
         }
         catch (Exception ex)
         {
