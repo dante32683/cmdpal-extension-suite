@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using NpuClipboardKeeper;
 using NpuTools.Clipboard.Data;
+using NpuTools.Common;
 
 WinRT.ComWrappersSupport.InitializeComWrappers();
 
@@ -146,23 +147,13 @@ static ClipboardKeeperState LoadState()
 
 static void SaveState(ClipboardKeeperState state)
 {
-    string? tmp = null;
     try
     {
-        string path = ClipboardPaths.StatePath();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        tmp = $"{path}.{Environment.ProcessId}.{DateTime.UtcNow.Ticks}.tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(state, ClipboardJsonContext.Default.ClipboardKeeperState));
-        File.Move(tmp, path, overwrite: true);
+        AtomicFile.WriteAllText(ClipboardPaths.StatePath(), JsonSerializer.Serialize(state, ClipboardJsonContext.Default.ClipboardKeeperState));
     }
     catch (Exception ex)
     {
         Debug.WriteLine($"Clipboard keeper state save failed: {ex.GetType().Name}: {ex.Message}");
-    }
-    finally
-    {
-        if (tmp is not null)
-            TryDelete(tmp);
     }
 }
 

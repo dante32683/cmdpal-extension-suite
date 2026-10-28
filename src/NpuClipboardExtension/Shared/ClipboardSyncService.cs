@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NpuTools.Common;
 
 namespace NpuTools.Clipboard.Data;
 
@@ -27,11 +28,8 @@ public static class ClipboardSyncService
         try
         {
             string dir = SyncDir(syncFolder);
-            Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, $"{SanitizeId(entry.Id)}.json");
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(entry, ClipboardJsonContext.Default.ClipboardEntry));
-            File.Move(tmp, path, overwrite: true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(entry, ClipboardJsonContext.Default.ClipboardEntry));
         }
         catch (Exception ex)
         {
