@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
+using NpuTools.Common;
 using NpuTools.Obsidian.Models;
 using NpuTools.Obsidian.Shared;
 
@@ -61,10 +62,7 @@ internal sealed class ObsidianSettingsStore
         try
         {
             string path = ObsidianPaths.SettingsPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_settings, ObsidianJsonContext.Default.ObsidianVaultSettings));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_settings, ObsidianJsonContext.Default.ObsidianVaultSettings));
         }
         catch (Exception ex)
         {

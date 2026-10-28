@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.VisualBasic.FileIO;
+using NpuTools.Common;
 using NpuTools.Notes.Models;
 
 namespace NpuTools.Notes.Services;
@@ -623,11 +624,7 @@ internal sealed partial class NotesStore
     }
 
     private static void WriteAtomic(string path, string content, bool overwrite = false)
-    {
-        string tmp = $"{path}.{Environment.ProcessId}.tmp";
-        File.WriteAllText(tmp, content, Encoding.UTF8);
-        File.Move(tmp, path, overwrite);
-    }
+        => AtomicFile.WriteAllText(path, content, overwrite, Encoding.UTF8);
 
     private static int CompareByPinnedThenUpdated(NoteEntry a, NoteEntry b)
     {

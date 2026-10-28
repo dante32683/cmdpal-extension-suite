@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NpuTools.Common;
 using NpuTools.DevToolbox.Shared;
 
 namespace NpuTools.DevToolbox.Services;
@@ -73,10 +74,7 @@ internal sealed class RecentWorkspacesStore
         try
         {
             string path = DevToolboxPaths.RecentWorkspacesPath();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            string tmp = $"{path}.{Environment.ProcessId}.tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_paths, DevToolboxJsonContext.Default.ListString));
-            File.Move(tmp, path, true);
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(_paths, DevToolboxJsonContext.Default.ListString));
         }
         catch (Exception ex)
         {
