@@ -10,3 +10,6 @@ TestResults/
 references/PowerToys/
 references/MediaControlsExtension/
 docs/ephemeral-plans/
+# MSIX packaging output (scripts/Install-Extensions.ps1 builds into .artifacts/install)
+BundleArtifacts/
+AppPackages/
