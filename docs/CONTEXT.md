@@ -39,7 +39,7 @@ Each extension process provides the commands, pages, services, and package metad
 
 ### NPU Tools (implemented)
 
-- **NpuAwakeExtension** — Typed workflows, schedules, Smart Awake parsing, status dashboard, `NpuAwakeKeeper` daemon.
+- **NpuAwakeExtension** — Typed workflows (toggle, For, Until, Let Sleep), status dashboard, dock band, `NpuAwakeKeeper` daemon.
 - **NpuOrganizeExtension** — AI screenshot rename (`ImageDescriptionGenerator` → slug), content-indexed search, `NpuOrganizeKeeper` watcher daemon.
 - **NpuImageEditorExtension** — OCR (`OcrEngine`), background removal (`ImageObjectExtractor`), 2× upscale (`ImageScaler`).
 - **NpuTextToolsExtension** — Six AI rewrite modes via Phi `LanguageModel` (grammar, formal, concise, bullets, simplify, custom).

@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
 using NpuTools.Awake.Models;
 using NpuTools.Awake.Services;
 using Xunit;
@@ -48,9 +46,6 @@ public sealed class AwakeJsonTests : IDisposable
             ShowSuccessToasts = false,
             DefaultDurationMinutes = 120,
             DefaultUntilTime = "18:30",
-            DefaultScheduleStart = "08:00",
-            DefaultScheduleEnd = "16:00",
-            DefaultScheduleDays = [1, 2, 3],
         };
 
         AwakeJson.AtomicWrite(path, original, AwakeJsonContext.Default.AwakeSettings);
@@ -60,7 +55,6 @@ public sealed class AwakeJsonTests : IDisposable
         Assert.False(loaded.ShowSuccessToasts);
         Assert.Equal(120, loaded.DefaultDurationMinutes);
         Assert.Equal("18:30", loaded.DefaultUntilTime);
-        Assert.Equal([1, 2, 3], loaded.DefaultScheduleDays);
     }
 
     [Fact]
@@ -111,120 +105,35 @@ public sealed class AwakeJsonTests : IDisposable
         Assert.Null(loaded.Override);
     }
 
-    // ── List<AwakeSchedule> ────────────────────────────────────────────────────
-
     [Fact]
-    public void AwakeSchedules_RoundTrip()
+    public void AwakeSettings_IgnoresRetiredFields()
     {
-        string path = TempFile("schedules.json");
-        var original = new List<AwakeSchedule>
-        {
-            new() { Id = "s1", Enabled = true, Days = [1, 2, 3, 4, 5], Start = "09:00", End = "17:00" },
-            new() { Id = "s2", Enabled = false, Days = [6], Start = "10:00", End = "14:00" },
-        };
-
-        AwakeJson.AtomicWrite(path, original, AwakeJsonContext.Default.ListAwakeSchedule);
-        var loaded = AwakeJson.Read(path, new List<AwakeSchedule>(), AwakeJsonContext.Default.ListAwakeSchedule);
-
-        Assert.Equal(2, loaded.Count);
-        Assert.Equal("s1", loaded[0].Id);
-        Assert.True(loaded[0].Enabled);
-        Assert.Equal([1, 2, 3, 4, 5], loaded[0].Days);
-        Assert.Equal("s2", loaded[1].Id);
-        Assert.False(loaded[1].Enabled);
-    }
-
-    [Fact]
-    public void AwakeSchedules_MissingFile_ReturnsEmptyList()
-    {
-        var result = AwakeJson.Read(TempFile("no-schedules.json"), new List<AwakeSchedule>(), AwakeJsonContext.Default.ListAwakeSchedule);
-        Assert.Empty(result);
-    }
-
-    // ── AwakeHeartbeat ─────────────────────────────────────────────────────────
-
-    [Fact]
-    public void AwakeHeartbeat_RoundTrips()
-    {
-        string path = TempFile("heartbeat.json");
-        var original = new AwakeHeartbeat { TimestampUtc = 1_700_000_000L, IsActive = true, Reason = "schedule" };
-
-        AwakeJson.AtomicWrite(path, original, AwakeJsonContext.Default.AwakeHeartbeat);
-        var loaded = AwakeJson.Read(path, null!, AwakeJsonContext.Default.AwakeHeartbeat);
-
-        Assert.NotNull(loaded);
-        Assert.Equal(1_700_000_000L, loaded.TimestampUtc);
-        Assert.True(loaded.IsActive);
-        Assert.Equal("schedule", loaded.Reason);
-    }
-
-    [Fact]
-    public void AwakeHeartbeat_MissingFile_ReturnsNull()
-    {
-        AwakeHeartbeat? result = AwakeJson.Read(TempFile("no-heartbeat.json"), null!, AwakeJsonContext.Default.AwakeHeartbeat);
-        Assert.Null(result);
-    }
-
-    // ── AwakeIntent (case-insensitive deserialization) ─────────────────────────
-
-    [Fact]
-    public void AwakeIntent_Deserializes_CaseInsensitive()
-    {
-        string json = """{"ACTION":"start","MODE":"indefinite","VALUE":null}""";
-        var intent = JsonSerializer.Deserialize(json, AwakeJsonContext.Default.AwakeIntent);
-
-        Assert.NotNull(intent);
-        Assert.Equal("start", intent.Action);
-        Assert.Equal("indefinite", intent.Mode);
-    }
-
-    [Fact]
-    public void AwakeIntent_Deserializes_WithAllFields()
-    {
-        string json = """
+        // Settings written before schedules were removed still carry the schedule defaults.
+        string path = TempFile("legacy-settings.json");
+        File.WriteAllText(path, """
             {
-              "action": "schedule",
-              "days": ["mon", "tue", "wed"],
-              "start": "09:00",
-              "end": "17:00"
+              "defaultAwakeMode": "screen-off",
+              "defaultDurationMinutes": 45,
+              "defaultScheduleStart": "08:00",
+              "defaultScheduleEnd": "16:00",
+              "defaultScheduleDays": [1, 2, 3]
             }
-            """;
-        var intent = JsonSerializer.Deserialize(json, AwakeJsonContext.Default.AwakeIntent);
+            """);
 
-        Assert.NotNull(intent);
-        Assert.Equal("schedule", intent.Action);
-        Assert.NotNull(intent.Days);
-        Assert.Equal(["mon", "tue", "wed"], intent.Days);
-        Assert.Equal("09:00", intent.Start);
-        Assert.Equal("17:00", intent.End);
+        var loaded = AwakeJson.Read(path, new AwakeSettings(), AwakeJsonContext.Default.AwakeSettings);
+
+        Assert.Equal("screen-off", loaded.DefaultAwakeMode);
+        Assert.Equal(45, loaded.DefaultDurationMinutes);
     }
 
     [Fact]
-    public void AwakeIntent_Normalize_LowercasesAndNormalizesTime()
+    public void Read_MalformedJson_ReturnsFallback()
     {
-        var intent = new AwakeIntent
-        {
-            Action = "START",
-            Mode = "Timed",
-            Time = "9:5",
-            Start = "  8:30  ",
-            End = "17:0",
-        };
+        string path = TempFile("broken.json");
+        File.WriteAllText(path, "{ not json");
 
-        intent.Normalize();
+        var loaded = AwakeJson.Read(path, new AwakeStateFile(), AwakeJsonContext.Default.AwakeStateFile);
 
-        Assert.Equal("start", intent.Action);
-        Assert.Equal("timed", intent.Mode);
-        Assert.Equal("09:05", intent.Time);
-        Assert.Equal("08:30", intent.Start);
-        Assert.Equal("17:00", intent.End);
-    }
-
-    [Fact]
-    public void AwakeIntent_Normalize_InvalidTime_BecomesNull()
-    {
-        var intent = new AwakeIntent { Time = "25:99" };
-        intent.Normalize();
-        Assert.Null(intent.Time);
+        Assert.Null(loaded.Override);
     }
 }

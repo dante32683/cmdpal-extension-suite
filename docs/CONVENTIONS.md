@@ -255,7 +255,6 @@ Only add timers when a dock item shows live state. Timers are process-lifetime a
 | Signal | Interval | Notes |
 |---|---|---|
 | Awake state files | On `GetItems()` | Read current state directly; no timer needed for ordinary palette pages |
-| Daemon heartbeat | 5-15 s | Use only for live dock/status indicators |
 | Fast local metrics | 5 s | Prefer a short initial delay when the first sample needs a baseline |
 | Slow-changing local state | 30 s | Battery, power mode, or other low-frequency state (use events like `ReportUpdated` for instant transitions, with a 30s timer as fallback) |
 
@@ -272,7 +271,6 @@ Each data point is a `ListItem` with `Title` (label), `Subtitle` (value), `Icon`
 Avoid standalone "Status" rows when the status describes another primary value. Fold status into the primary row's tag:
 
 - Awake override row -> tag: `"active"` / `"sleep allowed"` / `"timed"` / `"until"`
-- Schedule row -> tag: `"active"` / `"enabled"` / `"paused"`
 - Daemon row -> tag: `"running"` / `"stopped"`
 
 This keeps pages compact and puts the color signal next to the value it describes.
@@ -407,8 +405,8 @@ Colors should approximate Windows semantic brushes so Command Palette UI feels n
 
 | State | RGB | Use when |
 |---|---|---|
-| Green — success/active | `108, 203, 95` | Active awake state, successful action, enabled schedule |
-| Yellow — caution | `255, 192, 0` | Paused schedule, warning, advanced action |
+| Green — success/active | `108, 203, 95` | Active awake state, successful action |
+| Yellow — caution | `255, 192, 0` | Warning, advanced action |
 | Red — critical/destructive | `255, 95, 95` | Delete, clear, stop, or destructive action |
 | Default | `default(OptionalColor)` | Normal, neutral, inactive |
 
@@ -424,9 +422,8 @@ private static OptionalColor Colored(Color c) =>
 ### State color logic
 
 ```text
-Manual or schedule active        -> Green tag "active"
+Awake override active            -> Green tag "active"
 Current default/selected option  -> Green tag "current"
-Paused schedule                  -> Yellow tag "paused"
 Advanced stop/delete action      -> Yellow or Red tag depending on severity
 No active awake state            -> Default/muted tag "sleep allowed"
 Charging / connected / healthy   -> Green
@@ -453,9 +450,8 @@ Keep commonly reused glyphs in a visual helper class such as `AwakeVisuals` inst
 |---|---|
 | `E7E8` | Power / awake toggle |
 | `E916` | Clock / duration |
-| `E787` | Calendar / schedule |
+| `E787` | Calendar / until time |
 | `E708` | Moon / sleep allowed |
-| `E945` | Sparkle / Smart Awake |
 | `E8FD` | List / dashboard |
 | `E71A` | Stop / cancel |
 | `E713` | Settings gear |

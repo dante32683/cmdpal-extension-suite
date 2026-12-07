@@ -13,8 +13,6 @@ internal static class AwakeVisuals
 
     public static IconInfo Moon { get; } = new("\uE708");
 
-    public static IconInfo Sparkle { get; } = new("\uE945");
-
     public static IconInfo List { get; } = new("\uE8FD");
 
     public static IconInfo Stop { get; } = new("\uE71A");

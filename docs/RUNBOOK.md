@@ -151,6 +151,8 @@ Awake runtime files live under:
 %LocalAppData%\NpuTools\Awake
 ```
 
+The keeper sleeps until `state.json` changes, `stop.flag` appears, or the active override expires; it does not poll or write a heartbeat. A leftover `schedules.json` or `heartbeat.json` from older builds is ignored and safe to delete.
+
 ## Publish
 
 Publish one extension:
