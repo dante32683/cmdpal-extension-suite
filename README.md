@@ -1,6 +1,6 @@
 # Command Palette Extensions
 
-A Windows-focused monorepo of independently packaged PowerToys Command Palette extensions. It includes dock controls, local system utilities, and NPU-backed workflows for text, images, screenshots, notes, Obsidian, and clipboard history.
+A Windows-focused monorepo of PowerToys Command Palette extensions: the Dock package (Action Center, time and date, system analytics, and media controls in one process), NPU Awake, and NPU-backed image and text tools.
 
 Start with the [documentation hub](docs/README.md). The canonical architecture, SDK constraints, development workflow, conventions, known risks, and roadmap live under `docs/`.
 
@@ -12,17 +12,17 @@ The local gate is read-only with respect to package registration and user data:
 ./scripts/check.ps1
 ```
 
-It checks formatting, package and provider identities, Command Palette UX conventions, documentation links, transitive NuGet vulnerabilities, the full x64 build, and unit tests. Build output goes under `.artifacts/`, so installed extensions can remain running. Building into the deployable `bin/` folders and registering an extension for interactive testing is a separate workflow documented in the [runbook](docs/RUNBOOK.md#per-extension-dev-loop).
+It checks formatting, package and provider identities, Command Palette UX conventions, documentation links, transitive NuGet vulnerabilities, the full x64 build, and unit tests. Build output goes under `.artifacts/`, so installed extensions can remain running. Installing the extensions (Release builds registered from `%LOCALAPPDATA%\Programs\CmdPalExtensions`) is a separate step: `./scripts/Install-Extensions.ps1`, documented in the [runbook](docs/RUNBOOK.md#install-and-update).
 
 ## Repository shape
 
-- `src/` — extension projects, companion keepers, shared code, and tests
+- `src/` — extension projects, the Dock host, shared code, and tests
 - `tools/` — developer linting and the Awake companion process
-- `scripts/` — repository checks and local registration workflows
+- `scripts/` — the repository gate and the install script
 - `docs/` — authoritative engineering and operational documentation
 - `references/` — ignored upstream checkouts used to verify Command Palette SDK patterns
 
-Each packaged extension keeps a unique package identity, app-extension ID, COM class ID, and provider ID. See [Architecture](docs/ARCHITECTURE.md) before adding or copying a project.
+Each provider keeps a unique app-extension ID, COM class ID, and provider ID, and each package a unique identity. See [Architecture](docs/ARCHITECTURE.md) before adding or copying a project.
 
 ## Third-party code
 

@@ -496,7 +496,7 @@ This follows the `\uXXXX`-via-code convention (no pasted glyphs) while eliminati
 
 ## NPU-Backed Content Search Pattern
 
-This pattern enables a Command Palette page to search through files by their *content* (OCR text) and *AI description* rather than just by filename. It was first implemented in `NpuOrganizeExtension` for screenshots and is designed to be reused in other extensions for any file type.
+This pattern enables a Command Palette page to search through files by their *content* (OCR text) and *AI description* rather than just by filename. It was first implemented for screenshots in `NpuOrganizeExtension` (retired 2026-12-07; see Git history before `b35860f`) and applies to any file type.
 
 ### How it works
 

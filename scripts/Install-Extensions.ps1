@@ -40,8 +40,8 @@ $repositoryRoot = Split-Path $PSScriptRoot -Parent
 $stagingRoot = Join-Path $repositoryRoot '.artifacts\install'
 $commandPaletteApp = 'shell:AppsFolder\Microsoft.CommandPalette_8wekyb3d8bbwe!App'
 
-# Helper processes that run from inside an installed package and lock its files.
-$keeperProcessNames = @('NpuAwakeKeeper')
+# Helper processes that run from inside an installed package and lock its files, by package.
+$keeperProcessNames = @{ NpuAwakeExtension = 'NpuAwakeKeeper' }
 
 $projects = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'src') -Directory |
     Where-Object { Test-Path (Join-Path $_.FullName 'Package.appxmanifest') } |
@@ -80,7 +80,7 @@ $commandPalette | Stop-Process -Force
 Get-CimInstance Win32_Process |
     Where-Object {
         ($_.CommandLine -like '*-RegisterProcessAsComServer*' -and $_.Name -replace '\.exe$' -in $packages.Name) -or
-        ($_.Name -replace '\.exe$' -in $keeperProcessNames)
+        ($_.Name -replace '\.exe$' -in @($packages.Name | ForEach-Object { $keeperProcessNames[$_] }))
     } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 

@@ -8,6 +8,29 @@ No known implementation defects are currently open. Host-only AI and COM behavio
 still requires the manual acceptance described in `RUNBOOK.md`; that boundary is a
 verification limitation, not an unconfirmed bug.
 
+## Resolved on 2026-12-07 (extension overhaul)
+
+- The NPU Clipboard keeper was still recording next to Windowsill's Stash, which had
+  replaced it (28.7k captures, 1,213 COM errors, Win+Alt+V still bound to it). The
+  extension is retired and its history deleted.
+- The Organize keeper kept running with its renamer paused, and its config still named an
+  old Raycast bridge path. Organize is retired.
+- Obsidian's `ObsidianIndexStore.EnsureLoaded` blocked on `GetAwaiter().GetResult()` from
+  command paths. Obsidian is retired.
+- Simple Analytics timers and the battery report event were never released, and CPU
+  sampling ran every 5 seconds with no CPU band on the Dock. The pages and services are now
+  disposed with the provider, and CPU sampling starts with the band's first `GetItems`.
+- The Awake keeper woke every 15 seconds to poll and wrote `heartbeat.json` each time. It
+  now waits on a file watcher and the override's expiry, writes nothing, and holds a
+  single-instance mutex. The Awake provider's constructor no longer reads state or starts
+  the keeper synchronously.
+- Installed extensions ran as Debug registrations from the repo's `bin` folders, so
+  cleaning or rebuilding the repo stopped them. They now install from
+  `%LOCALAPPDATA%\Programs\CmdPalExtensions` (`scripts/Install-Extensions.ps1`).
+
+Entries below that name Clipboard, Organize, Notes, Obsidian, or Dev Toolbox describe
+extensions retired on 2026-12-07; they stay as history.
+
 ## Resolved on 2026-10-28
 
 - Obsidian "Append to note" always failed: `AppendToNote` wrote through `WriteAtomic`,
