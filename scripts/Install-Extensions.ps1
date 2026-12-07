@@ -61,9 +61,11 @@ $packages = foreach ($projectDir in $projects) {
 
     Write-Host "==> Building $packageName ($Platform Release)" -ForegroundColor Cyan
     $csproj = Get-ChildItem -LiteralPath $projectDir.FullName -Filter '*.csproj' | Select-Object -First 1
+    # The packages are framework-dependent, and the SDK refuses to trim those
+    # (NETSDK1102), so the template's Release trimming is switched off here.
     dotnet build $csproj.FullName -c Release -p:Platform=$Platform --nologo -v q `
         -p:GenerateAppxPackageOnBuild=true -p:AppxPackageSigningEnabled=false -p:AppxBundle=Never `
-        "-p:AppxPackageDir=$packageDir\"
+        -p:PublishTrimmed=false "-p:AppxPackageDir=$packageDir\"
     if ($LASTEXITCODE -ne 0) { throw "Build failed for $packageName." }
 
     $msix = Get-ChildItem -LiteralPath $packageDir -Filter "${packageName}_*_$Platform.msix" -Recurse |

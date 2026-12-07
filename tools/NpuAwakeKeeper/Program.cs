@@ -13,6 +13,7 @@ internal static class Program
     private const uint ES_SYSTEM_REQUIRED = 0x00000001;
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
 
+    private const string SingleInstanceMutexName = @"Local\NpuAwakeKeeper.SingleInstance";
     private const string StateFileName = "state.json";
     private const string StopFileName = "stop.flag";
 
@@ -39,6 +40,15 @@ internal static class Program
         {
             Console.Error.WriteLine("Usage: NpuAwakeKeeper.exe daemon <supportDir>");
             return 1;
+        }
+
+        // One keeper per user session: a second copy (a race between two extension starts)
+        // would only duplicate the same request, so it exits.
+        using var instance = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool isFirstInstance);
+        if (!isFirstInstance)
+        {
+            Console.Error.WriteLine("Another NpuAwakeKeeper is already running.");
+            return 0;
         }
 
         try

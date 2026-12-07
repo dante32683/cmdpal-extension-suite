@@ -14,33 +14,6 @@ internal static class AwakePaths
 
     public static string StopFlagPath => Path.Combine(SupportDirectory, "stop.flag");
 
-    public static string KeeperExePath
-    {
-        get
-        {
-            string baseDir = AppContext.BaseDirectory;
-            string packagedPath = Path.Combine(baseDir, "Tools", "NpuAwakeKeeper.exe");
-            if (File.Exists(packagedPath))
-            {
-                return packagedPath;
-            }
-
-            string devPath = Path.GetFullPath(Path.Combine(
-                baseDir,
-                "..",
-                "..",
-                "..",
-                "..",
-                "..",
-                "NpuAwakeKeeper",
-                "bin",
-                "x64",
-                "Debug",
-                "net9.0-windows10.0.26100.0",
-                "win-x64",
-                "NpuAwakeKeeper.exe"));
-
-            return File.Exists(devPath) ? devPath : packagedPath;
-        }
-    }
+    // The package ships the keeper under Tools\ (NpuAwakeExtension.csproj, IncludeAwakeKeeper).
+    public static string KeeperExePath => Path.Combine(AppContext.BaseDirectory, "Tools", "NpuAwakeKeeper.exe");
 }
