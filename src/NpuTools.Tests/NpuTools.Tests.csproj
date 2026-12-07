@@ -30,45 +30,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <!-- Link SlugGenerator.cs directly from NpuOrganizeKeeper source,
-         avoiding MSIX/WinRT dependencies while testing the algorithm. -->
-    <Compile Include="..\NpuOrganizeKeeper\SlugGenerator.cs" Link="SlugGenerator.cs" />
-    <Compile Include="..\NpuOrganizeExtension\Services\SlugService.cs" Link="Organize\SlugService.cs" />
-    <Compile Include="..\NpuOrganizeExtension\Services\OrganizeSettings.cs" Link="Organize\OrganizeSettings.cs" />
     <Compile Include="..\NpuTextToolsExtension\TextRewriteMode.cs" Link="TextTools\TextRewriteMode.cs" />
     <Compile Include="..\NpuTextToolsExtension\Services\TextRewritePromptBuilder.cs" Link="TextTools\TextRewritePromptBuilder.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardClassifier.cs" Link="Clipboard\ClipboardClassifier.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardEntryKind.cs" Link="Clipboard\ClipboardEntryKind.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardEntry.cs" Link="Clipboard\ClipboardEntry.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardAppSettings.cs" Link="Clipboard\ClipboardAppSettings.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardKeeperState.cs" Link="Clipboard\ClipboardKeeperState.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardPrimaryAction.cs" Link="Clipboard\ClipboardPrimaryAction.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardPreviewMode.cs" Link="Clipboard\ClipboardPreviewMode.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardJsonContexts.cs" Link="Clipboard\ClipboardJsonContexts.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardSyncService.cs" Link="Clipboard\ClipboardSyncService.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardStore.cs" Link="Clipboard\ClipboardStore.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardPaths.cs" Link="Clipboard\ClipboardPaths.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\ClipboardSettingsStore.cs" Link="Clipboard\ClipboardSettingsStore.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\SecretPattern.cs" Link="Clipboard\SecretPattern.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\DefaultSecretPatterns.cs" Link="Clipboard\DefaultSecretPatterns.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\SecretPatternsParser.cs" Link="Clipboard\SecretPatternsParser.cs" />
-    <Compile Include="..\NpuClipboardExtension\Shared\SecretPatternMatcher.cs" Link="Clipboard\SecretPatternMatcher.cs" />
-    <Compile Include="..\NpuClipboardExtension\Interop\User32.cs" Link="Clipboard\User32.cs" />
-    <Compile Include="..\NpuClipboardExtension\Services\PasteInputSequence.cs" Link="Clipboard\PasteInputSequence.cs" />
-    <Compile Include="..\NpuNotesExtension\Models\NoteEntry.cs" Link="Notes\NoteEntry.cs" />
-    <Compile Include="..\NpuNotesExtension\Models\NotesAppSettings.cs" Link="Notes\NotesAppSettings.cs" />
-    <Compile Include="..\NpuNotesExtension\Models\NotesIndex.cs" Link="Notes\NotesIndex.cs" />
-    <Compile Include="..\NpuNotesExtension\Shared\NotesJsonContext.cs" Link="Notes\NotesJsonContext.cs" />
-    <Compile Include="..\NpuNotesExtension\Services\NotesPaths.cs" Link="Notes\NotesPaths.cs" />
-    <Compile Include="..\NpuNotesExtension\Services\NotesSettingsStore.cs" Link="Notes\NotesSettingsStore.cs" />
-    <Compile Include="..\NpuNotesExtension\Services\NotesIndexStore.cs" Link="Notes\NotesIndexStore.cs" />
-    <Compile Include="..\NpuNotesExtension\Services\NotesStore.cs" Link="Notes\NotesStore.cs" />
-    <Compile Include="..\NpuNotesExtension\Services\NotesSearchService.cs" Link="Notes\NotesSearchService.cs" />
-    <!-- Obsidian: pure parsing and search logic only (no SDK dependencies) -->
-    <Compile Include="..\NpuObsidianExtension\Models\ObsidianNote.cs" Link="Obsidian\ObsidianNote.cs" />
-    <Compile Include="..\NpuObsidianExtension\Services\ObsidianMarkdownParser.cs" Link="Obsidian\ObsidianMarkdownParser.cs" />
-    <Compile Include="..\NpuObsidianExtension\Services\ObsidianSearchService.cs" Link="Obsidian\ObsidianSearchService.cs" />
-    <Compile Include="..\NpuObsidianExtension\Services\ObsidianUriService.cs" Link="Obsidian\ObsidianUriService.cs" />
     <!-- ActionCenter: registry-backed virtual desktop reader (no WinRT/MSIX dependencies) -->
     <Compile Include="..\ActionCenterExtension\Services\VirtualDesktopReader.cs" Link="ActionCenter\VirtualDesktopReader.cs" />
     <Compile Include="..\ActionCenterExtension\Services\DockLabel.cs" Link="ActionCenter\DockLabel.cs" />
