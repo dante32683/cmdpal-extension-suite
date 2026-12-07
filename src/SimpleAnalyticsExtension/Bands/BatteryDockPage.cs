@@ -6,8 +6,7 @@ using Microsoft.CommandPalette.Extensions.Toolkit;
 
 namespace SimpleAnalyticsExtension;
 
-#pragma warning disable CA1001  // timer is process-lifetime; extension exits with the host
-internal sealed partial class BatteryDockPage : ListPage
+internal sealed partial class BatteryDockPage : ListPage, IDisposable
 {
     private readonly BatteryService _battery;
     private readonly ListItem _batteryItem;
@@ -45,10 +44,18 @@ internal sealed partial class BatteryDockPage : ListPage
         };
 
         _timer = new Timer(Refresh, null, TimeSpan.Zero, TimeSpan.FromSeconds(30));
-        _battery.BatteryChanged += () => Refresh(null);
+        _battery.BatteryChanged += OnBatteryChanged;
     }
 
     public override IListItem[] GetItems() => [_batteryItem];
+
+    private void OnBatteryChanged() => Refresh(null);
+
+    public void Dispose()
+    {
+        _battery.BatteryChanged -= OnBatteryChanged;
+        _timer.Dispose();
+    }
 
     private void Refresh(object? _)
     {

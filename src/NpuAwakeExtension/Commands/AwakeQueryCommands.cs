@@ -1,10 +1,7 @@
-using System.Diagnostics;
 using Microsoft.CommandPalette.Extensions;
 using Microsoft.CommandPalette.Extensions.Toolkit;
 using NpuTools.Awake.Models;
 using NpuTools.Awake.Services;
-using Windows.Data.Xml.Dom;
-using Windows.UI.Notifications;
 
 namespace NpuTools.Awake.Commands;
 
@@ -54,67 +51,4 @@ internal sealed partial class AwakeUntilTimeCommand : InvokableCommand
         bool ok = _awakeService.SetOverride(new AwakeOverride { Mode = "until", ExpiryEpochSeconds = epoch });
         return CommandResult.ShowToast(ok ? $"PC will stay awake until {_time}." : "Awake keeper could not be started.");
     }
-}
-
-internal sealed partial class SmartAwakeQueryCommand : InvokableCommand
-{
-    private readonly AwakeService _awakeService;
-    private readonly string _query;
-    private readonly SmartAwakeService _smartAwakeService = new();
-
-    public SmartAwakeQueryCommand(AwakeService awakeService, string query)
-    {
-        _awakeService = awakeService;
-        _query = query;
-        Id = $"com.local.nputools.awake.smart.query.{StableId(query)}";
-        Name = string.IsNullOrWhiteSpace(query) ? "Run Smart Awake" : $"Run: {query}";
-        Icon = AwakeVisuals.Sparkle;
-    }
-
-    public override CommandResult Invoke()
-    {
-        if (string.IsNullOrWhiteSpace(_query))
-        {
-            return CommandResult.ShowToast("Type a Smart Awake request first.");
-        }
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var result = await _smartAwakeService.ExecuteAsync(_query, _awakeService);
-                ShowToast("Smart Awake", result.Message);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"SmartAwakeQueryCommand failed: {ex.GetType().Name}: {ex.Message}");
-                ShowToast("Smart Awake Failed", ex.Message.Length > 100 ? ex.Message[..100] : ex.Message);
-            }
-        });
-        return CommandResult.Dismiss();
-    }
-
-    private static string StableId(string query)
-    {
-        byte[] hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(query));
-        return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
-    }
-
-    private static void ShowToast(string title, string message)
-    {
-        try
-        {
-            string xml = $"<toast><visual><binding template=\"ToastGeneric\"><text>{EscapeXml(title)}</text><text>{EscapeXml(message)}</text></binding></visual></toast>";
-            var doc = new XmlDocument();
-            doc.LoadXml(xml);
-            ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(doc));
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"ShowToast failed: {ex.GetType().Name}: {ex.Message}");
-        }
-    }
-
-    private static string EscapeXml(string text) =>
-        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 }

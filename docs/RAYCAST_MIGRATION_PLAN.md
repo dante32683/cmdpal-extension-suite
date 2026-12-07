@@ -1,5 +1,7 @@
 # Raycast Migration Plan
 
+> **History.** This migration is finished. Clipboard, Organize, Notes, Obsidian, and Dev Toolbox were retired on 2026-12-07, and Smart Awake and schedules were removed from Awake; see `ROADMAP.md` for what is installed now.
+
 This document is the decision-complete plan for migrating the Raycast extension suite at
 `C:\Portable\Raycast\npu-ext-suite` to PowerToys Command Palette extensions.
 

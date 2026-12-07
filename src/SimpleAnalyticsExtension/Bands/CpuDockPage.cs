@@ -6,12 +6,12 @@ using Microsoft.CommandPalette.Extensions.Toolkit;
 
 namespace SimpleAnalyticsExtension;
 
-#pragma warning disable CA1001  // timer is process-lifetime; extension exits with the host
-internal sealed partial class CpuDockPage : ListPage
+internal sealed partial class CpuDockPage : ListPage, IDisposable
 {
     private readonly CpuService _cpu;
     private readonly ListItem _cpuItem;
     private readonly Timer _timer;
+    private int _started;
 
     internal static readonly IconInfo AddBandIcon = new("\uEEA1");
 
@@ -29,10 +29,21 @@ internal sealed partial class CpuDockPage : ListPage
             Icon = AddBandIcon,
         };
 
-        _timer = new Timer(Refresh, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5));
+        // Started by the first GetItems, so the timer runs only while the band is on the Dock.
+        _timer = new Timer(Refresh, null, Timeout.Infinite, Timeout.Infinite);
     }
 
-    public override IListItem[] GetItems() => [_cpuItem];
+    public override IListItem[] GetItems()
+    {
+        if (Interlocked.Exchange(ref _started, 1) == 0)
+        {
+            _timer.Change(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5));
+        }
+
+        return [_cpuItem];
+    }
+
+    public void Dispose() => _timer.Dispose();
 
     private void Refresh(object? _)
     {

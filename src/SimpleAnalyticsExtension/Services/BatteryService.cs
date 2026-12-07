@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using Windows.Devices.Power;
 
@@ -19,8 +20,7 @@ internal sealed class BatteryInfo
     public TimeSpan? TimeRemaining { get; init; }
 }
 
-#pragma warning disable CA1001  // timer is process-lifetime — extension exits with the host
-internal sealed class BatteryService
+internal sealed partial class BatteryService : IDisposable
 {
     // 15-second rolling average: 3 samples × 5 s each
     private const int SampleCount = 3;
@@ -47,7 +47,20 @@ internal sealed class BatteryService
                 _battery.ReportUpdated += OnReportUpdated;
             }
         }
-        catch { /* WinRT events unavailable */ }
+        catch (Exception ex)
+        {
+            // Without the event the 5-second timer still keeps the readings current.
+            Debug.WriteLine($"Battery report events unavailable: {ex.Message}");
+        }
+    }
+
+    public void Dispose()
+    {
+        _sampleTimer.Dispose();
+        if (_battery is not null)
+        {
+            _battery.ReportUpdated -= OnReportUpdated;
+        }
     }
 
     private void OnReportUpdated(Battery sender, object args)
@@ -71,7 +84,11 @@ internal sealed class BatteryService
                 _wattAvailable = true;
             }
         }
-        catch { /* WinRT unavailable */ }
+        catch (Exception ex)
+        {
+            // A missed sample leaves the rolling average on the previous readings.
+            Debug.WriteLine($"Battery wattage sample failed: {ex.Message}");
+        }
     }
 
     private (double watts, bool available) GetAverageWatts()
@@ -117,7 +134,11 @@ internal sealed class BatteryService
             if (report.FullChargeCapacityInMilliwattHours is { } full)
                 fullChargeWh = full / 1000.0;
         }
-        catch { /* WinRT battery unavailable (desktop without battery) */ }
+        catch (Exception ex)
+        {
+            // Desktops without a battery have no report; capacity stays 0.
+            Debug.WriteLine($"Battery capacity unavailable: {ex.Message}");
+        }
 
         return new BatteryInfo
         {

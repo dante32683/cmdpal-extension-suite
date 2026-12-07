@@ -29,7 +29,6 @@
     <PackageReference Include="Microsoft.CommandPalette.Extensions" />
     <PackageReference Include="Microsoft.Windows.CsWinRT" />
     <PackageReference Include="Shmuelie.WinRTServer" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
@@ -63,14 +62,21 @@
     <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
   </PropertyGroup>
 
-  <Target Name="CopyAwakeKeeper" AfterTargets="Build">
+  <!-- Ship the keeper inside the package under Tools\ (AwakePaths.KeeperExePath). Adding it as
+       content before the output copy puts it in both bin and the MSIX payload, wherever the
+       keeper's output lands (normal bin or the gate's artifacts path). -->
+  <Target Name="IncludeAwakeKeeper" AfterTargets="ResolveProjectReferences">
+    <MSBuild Projects="..\..\tools\NpuAwakeKeeper\NpuAwakeKeeper.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform)">
+      <Output TaskParameter="TargetOutputs" ItemName="_AwakeKeeperTargetPath" />
+    </MSBuild>
     <PropertyGroup>
-      <AwakeKeeperDir>..\..\tools\NpuAwakeKeeper\bin\$(Platform)\$(Configuration)\net9.0-windows10.0.26100.0\$(RuntimeIdentifier)\</AwakeKeeperDir>
+      <_AwakeKeeperDir>@(_AwakeKeeperTargetPath->'%(RootDir)%(Directory)')</_AwakeKeeperDir>
     </PropertyGroup>
     <ItemGroup>
-      <AwakeKeeperFiles Include="$(AwakeKeeperDir)*" Condition="Exists('$(AwakeKeeperDir)')" />
+      <_AwakeKeeperFile Include="$(_AwakeKeeperDir)NpuAwakeKeeper.exe;$(_AwakeKeeperDir)NpuAwakeKeeper.dll;$(_AwakeKeeperDir)NpuAwakeKeeper.deps.json;$(_AwakeKeeperDir)NpuAwakeKeeper.runtimeconfig.json" />
+      <ContentWithTargetPath Include="@(_AwakeKeeperFile)"
+                             TargetPath="Tools\%(_AwakeKeeperFile.Filename)%(_AwakeKeeperFile.Extension)"
+                             CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
-    <MakeDir Directories="$(OutDir)Tools" />
-    <Copy SourceFiles="@(AwakeKeeperFiles)" DestinationFolder="$(OutDir)Tools" SkipUnchangedFiles="true" />
   </Target>
 </Project>

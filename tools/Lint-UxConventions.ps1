@@ -7,8 +7,9 @@ param(
 )
 
 $srcRoot = Join-Path $PSScriptRoot "..\src"
+# An extension is a project with a commands provider; DockExtension packages four of them.
 $extensions = Get-ChildItem $srcRoot -Directory |
-    Where-Object { Test-Path (Join-Path $_.FullName "Package.appxmanifest") } |
+    Where-Object { Get-ChildItem $_.FullName -Filter "*CommandsProvider.cs" -File -ErrorAction SilentlyContinue } |
     Sort-Object Name |
     ForEach-Object { @{ Name = $_.Name; Dir = $_.Name } }
 $errors   = [System.Collections.Generic.List[string]]::new()

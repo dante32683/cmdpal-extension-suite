@@ -58,86 +58,51 @@ git -C references\PowerToys pull
 
 If Git reports a dubious ownership warning from the sandbox, run the refresh from the normal user shell or mark the checkout as safe for that user.
 
-## Per-Extension Dev Loop
+## Install And Update
 
-Use this after changing one extension:
-
-```powershell
-Stop-Process -Name "[ExtensionName]" -Force -ErrorAction SilentlyContinue
-dotnet build "src\[ExtensionName]\[ExtensionName].csproj" -p:Platform=x64
-Add-AppxPackage -Register "src\[ExtensionName]\bin\x64\Debug\net9.0-windows10.0.26100.0\win-x64\AppxManifest.xml" -ForceApplicationShutdown
-```
-
-Then in Command Palette:
-
-```text
-Reload Command Palette extensions
-```
-
-> **Do NOT call `Remove-AppxPackage` before re-registering during normal development.**
-> `Add-AppxPackage -Register` at the same version updates the registration in place and preserves the PowerToys host's settings record for that extension. Calling `Remove-AppxPackage` first causes the host to forget the extension's settings, resetting all user-configured values to defaults even though the JSON backup files survive on disk. The only time `Remove-AppxPackage` is needed is when the package **Name**, **Publisher**, or **Version** in `Package.appxmanifest` changes (see §Identity Change below).
-
-## Refresh Existing Local Registrations
-
-After moving projects or consolidating old repos into this monorepo, refresh local package registrations from the monorepo paths:
+Installed extensions are Release builds registered from a per-user folder outside the repo, so cleaning or rebuilding the repo never stops them:
 
 ```powershell
-.\scripts\Refresh-ExtensionRegistrations.ps1
+.\scripts\Install-Extensions.ps1                          # every packaged project
+.\scripts\Install-Extensions.ps1 -Project DockExtension   # one package
 ```
 
-After verifying Command Palette loads the monorepo registrations, move the old sibling folders to the Recycle Bin:
+The script builds each package as an unsigned Release MSIX into `.artifacts\install`, then stops Command Palette, the packages' COM servers, and `NpuAwakeKeeper`, extracts each MSIX to `%LOCALAPPDATA%\Programs\CmdPalExtensions\<PackageName>`, registers it with `Add-AppxPackage -Register` (Developer Mode), and restarts Command Palette if it was running. Everything is built before anything is stopped, so a failed build changes nothing.
 
-```powershell
-.\scripts\Refresh-ExtensionRegistrations.ps1 -MoveOldFoldersToRecycleBin
-```
+A registration from another folder (for example an old Debug registration from `bin`) is removed with `-PreserveApplicationData` first, which keeps the package's settings. Without that switch, removing a package deletes `%LOCALAPPDATA%\Packages\<PackageFamilyName>`, whose `LocalState` holds the provider's Command Palette settings file. Data an extension writes under `%LOCALAPPDATA%` itself (Awake's `NpuTools\Awake`) is not redirected and survives an uninstall.
 
-The script stops extension processes and registers the `src\...\AppxManifest.xml`
-files produced by the x64 Debug build. It keeps registrations that already point at
-those outputs. If an install path moved, it unregisters with
-`-PreserveApplicationData` before registering the new path. It optionally recycles:
+This is the dev loop too: change code, run the gate, run the script for the changed project, and check the result in Command Palette (AGENTS.md, Verification).
 
-- `C:\Portable\ActionCenterExtension`
-- `C:\Portable\SimpleAnalyticsExtension`
+Installed packages and their processes:
 
-Current extension process names:
+| Package | Process | Providers |
+|---|---|---|
+| `DockExtension` | `DockExtension` | Action Center, Time Date Dock, Simple Analytics, Media Controls Dock |
+| `NpuAwakeExtension` | `NpuAwakeExtension`, `NpuAwakeKeeper` | NPU Awake |
+| `NpuImageEditorExtension` | `NpuImageEditorExtension` | NPU Image Editor |
+| `NpuTextToolsExtension` | `NpuTextToolsExtension` | NPU Text Tools (switched off in Command Palette's settings) |
 
-- `ActionCenterExtension`
-- `TimeDateDockExtension`
-- `MediaControlsExtension`
-- `SimpleAnalyticsExtension`
-- `NpuAwakeExtension`
-- `NpuOrganizeExtension`
-- `NpuImageEditorExtension`
-- `NpuTextToolsExtension`
-- `NpuClipboardExtension`
-- `NpuClipboardKeeper`
-- `NpuNotesExtension`
-- `NpuDevToolboxExtension`
+## Dock Migration (2026-12-07)
+
+Action Center, Time Date Dock, Simple Analytics, and Media Controls were four packages and are now providers in `DockExtension`. Their provider IDs, command IDs, COM class IDs, and app-extension IDs did not change. What changed is the package family in Command Palette's Dock entries: a band's `ProviderId` is `<PackageFamilyName>!App!<AppExtensionId>`, so `TimeDateDockExtension_8wekyb3d8bbwe!App!TimeDateDock` became `DockExtension_8wekyb3d8bbwe!App!TimeDateDock`. The one-time migration:
+
+1. Install `DockExtension`, then uninstall the four old packages with `Remove-AppxPackage`.
+2. With Command Palette closed (it rewrites its settings on exit), rewrite each Dock band's `ProviderId` in `%LOCALAPPDATA%\Packages\Microsoft.CommandPalette_8wekyb3d8bbwe\LocalState\settings.json` (`DockSettings` `StartBands`, `CenterBands`, and `EndBands`) to the new family, and drop bands whose command no longer exists.
+3. Copy each old package's `LocalState\*.settings.json` into `%LOCALAPPDATA%\Packages\DockExtension_8wekyb3d8bbwe\LocalState`. Only `timeDateDock.settings.json` had non-default values.
+
+The retired extensions (Clipboard, Organize, Notes, Obsidian, Dev Toolbox) were uninstalled the same day. Clipboard's history (`%LOCALAPPDATA%\NpuClipboard`) was deleted at Dante's request, since Stash holds his real history; the others' data folders were left in place.
 
 ## Identity Change (rare — Remove-AppxPackage required)
 
 The only case where `Remove-AppxPackage` is necessary during development is when the package `Name`, `Publisher`, or `Version` in `Package.appxmanifest` changes. Windows treats a different identity as a different package and `Add-AppxPackage -Register` will fail with `0x80073CFB` (same-version block) or a publisher mismatch error.
 
-Procedure for an identity change on a single extension:
+Procedure for an identity change: uninstall the old package with `Remove-AppxPackage` (add `-PreserveApplicationData` only if the new identity should not start fresh; the data stays under the old package family either way), then run `.\scripts\Install-Extensions.ps1 -Project <Name>`. Update any Dock bands and pins that name the old package family (see Dock Migration).
 
-```powershell
-# 1. Stop the process
-Stop-Process -Name "[ExtensionName]" -Force -ErrorAction SilentlyContinue
-
-# 2. Remove the old package registration (settings for this extension will reset)
-$old = Get-AppxPackage -Name "[OldPackageName]" -ErrorAction SilentlyContinue
-if ($old) { Remove-AppxPackage -Package $old.PackageFullName }
-
-# 3. Build and re-register
-dotnet build "src\[ExtensionName]\[ExtensionName].csproj" -p:Platform=x64
-Add-AppxPackage -Register "src\[ExtensionName]\bin\x64\Debug\net9.0-windows10.0.26100.0\win-x64\AppxManifest.xml" -ForceApplicationShutdown
-```
-
-Keep all package names at `Version="0.0.1.0"` and `Publisher="CN=Microsoft Corporation, ..."` throughout development to avoid needing this. Do not bump the version for dev builds.
+Keep all package names at `Version="0.0.1.0"` and `Publisher="CN=Microsoft Corporation, ..."` to avoid needing this. Do not bump the version for local builds.
 
 ## Awake Daemon
 
-`NpuAwakeExtension` depends on `tools\NpuAwakeKeeper`. Building Awake copies `NpuAwakeKeeper.exe` into the Awake package output under `Tools\`.
+`NpuAwakeExtension` depends on `tools\NpuAwakeKeeper`. The Awake project adds the keeper's output as package content under `Tools\` (target `IncludeAwakeKeeper`), so both `bin` and the MSIX carry it. The keeper holds a named mutex, so only one runs per session.
 
 Stop the daemon during development:
 
@@ -150,6 +115,8 @@ Awake runtime files live under:
 ```text
 %LocalAppData%\NpuTools\Awake
 ```
+
+The keeper sleeps until `state.json` changes, `stop.flag` appears, or the active override expires; it does not poll or write a heartbeat. A leftover `schedules.json` or `heartbeat.json` from older builds is ignored and safe to delete.
 
 ## Publish
 
@@ -223,7 +190,7 @@ Get-Content $logFile.FullName | Select-Object -Last 60
 Or grep for extension-specific lines:
 
 ```powershell
-Get-Content $logFile.FullName | Select-String -Pattern "(NpuOrganize|error|Started|Loaded)" | Select-Object -Last 30
+Get-Content $logFile.FullName | Select-String -Pattern "(DockExtension|NpuAwake|error|Started|Loaded)" | Select-Object -Last 30
 ```
 
 ### Key patterns to look for
@@ -241,7 +208,7 @@ Get-Content $logFile.FullName | Select-String -Pattern "(NpuOrganize|error|Start
 After `Reload Command Palette extensions`, find your extension's load line and confirm the command count matches the length of your `TopLevelCommands()` array:
 
 ```text
-Loaded 6 command(s) and 0 band(s) from NpuOrganizeExtension_0.0.1.0_x64__8wekyb3d8bbwe in 63 ms
+Loaded 5 command(s) and 1 band(s) from NpuAwakeExtension_0.0.1.0_x64__8wekyb3d8bbwe in 63 ms
 ```
 
 If the count is wrong or the line is missing, the extension process crashed during startup — check for exceptions above that line.
@@ -296,17 +263,17 @@ Use the state-toggle workaround. Do not rely on Win32 window detection for Windo
 ### Build Fails With MSB3021 / MSB3027 (File Locked)
 
 ```text
-error MSB3021: Unable to copy file "...NpuOrganizeExtension.exe"...
+error MSB3021: Unable to copy file "...NpuAwakeExtension.exe"...
 The process cannot access the file because it is being used by another process.
 ```
 
-The extension process is still running and has the output exe locked. Stop it first:
+A process is running from the folder being built into. Installed extensions run from `%LOCALAPPDATA%\Programs\CmdPalExtensions`, not `bin`, so this usually means an old Debug registration or a manually started copy. Stop it first:
 
 ```powershell
-Stop-Process -Name "NpuOrganizeExtension" -Force -ErrorAction SilentlyContinue
+Stop-Process -Name "NpuAwakeExtension" -Force -ErrorAction SilentlyContinue
 ```
 
-If the extension has a companion daemon (e.g. `NpuOrganizeKeeper`), stop that too before building.
+If the extension has a companion daemon (`NpuAwakeKeeper`), stop that too.
 
 Always use PowerShell (`Stop-Process`, `Add-AppxPackage`) for process and package management on Windows — these cmdlets are not available in a bash shell.
 
@@ -314,6 +281,6 @@ Always use PowerShell (`Stop-Process`, `Add-AppxPackage`) for process and packag
 
 AI pipeline features (`ImageDescriptionGenerator`, `OcrEngine`, `LanguageModel`) cannot be unit-tested outside the MSIX+COM context. Test them in stages:
 
-1. **One file first.** Before triggering any bulk operation (Index All, Rename All), run the same pipeline on a single file through the normal UI. Confirm the result is correct and the index or output is updated. A bug in the pipeline will surface immediately without processing hundreds of files.
-2. **Check the index/output file.** For index-backed features, verify the backing file (`%LocalAppData%\NpuOrganize\index.json`, etc.) was created and contains the expected fields after the single-file test.
+1. **One file first.** Before triggering any bulk operation, run the same pipeline on a single file through the normal UI. Confirm the result is correct and the index or output is updated. A bug in the pipeline will surface immediately without processing hundreds of files.
+2. **Check the index/output file.** For index-backed features, verify the backing file was created and contains the expected fields after the single-file test.
 3. **Then bulk.** Once the single-file round-trip is confirmed, the bulk operation is just that same path repeated — run it confidently.

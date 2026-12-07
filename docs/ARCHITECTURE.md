@@ -8,25 +8,18 @@ This repo targets .NET 9 and `Microsoft.CommandPalette.Extensions` SDK v0.9+. It
 /
 ├── docs/                                  # Canonical repo docs and imported extension notes
 ├── src/
-│   ├── ActionCenterExtension/             # Quick Settings dock extension
-│   ├── TimeDateDockExtension/             # Configurable time/date dock extension
-│   ├── MediaControlsExtension/            # Media playback dock controls
-│   ├── SimpleAnalyticsExtension/          # Battery/Wi-Fi/CPU dock analytics
-│   ├── NpuAwakeExtension/                 # NPU Awake — toggle, schedules, Smart Awake, daemon
-│   ├── NpuOrganizeExtension/              # NPU Organize — AI screenshot rename and search
-│   ├── NpuOrganizeKeeper/                 # Companion watcher daemon for NpuOrganizeExtension
+│   ├── DockExtension/                     # Dock package: one COM server hosting the four libraries below
+│   ├── ActionCenterExtension/             # Library: Quick Settings and Virtual Desktop bands
+│   ├── TimeDateDockExtension/             # Library: configurable time/date bands
+│   ├── MediaControlsExtension/            # Library: media playback controls (Apache-2.0 port)
+│   ├── SimpleAnalyticsExtension/          # Library: battery/Wi-Fi/CPU bands
+│   ├── NpuAwakeExtension/                 # NPU Awake — toggle, For, Until, dashboard, dock; packages the keeper
 │   ├── NpuImageEditorExtension/           # NPU Image Editor — OCR, background removal, upscale
 │   ├── NpuTextToolsExtension/             # NPU Text Tools — AI rewrite via Phi
-│   ├── NpuClipboardExtension/             # NPU Clipboard — history, search, recorder controls
-│   ├── NpuClipboardKeeper/                # Companion recorder daemon for NpuClipboardExtension
-│   ├── NpuNotesExtension/                 # Markdown notes hub
-│   ├── NpuObsidianExtension/              # Obsidian vault search and capture
-│   ├── NpuDevToolboxExtension/            # NPU Dev Toolbox shell
-│   ├── NpuTools.Shared/                   # Shared NPU helpers
-│   ├── NpuTools.Tests/                    # xunit tests for shared services
-│   └── (no archived scaffold projects)    # Historical scaffolds are not built
+│   ├── NpuTools.Shared/                   # Shared helpers, assets, and app manifest
+│   └── NpuTools.Tests/                    # xunit tests for production logic
 ├── tools/
-│   └── NpuAwakeKeeper/                    # Companion daemon copied into Awake package output
+│   └── NpuAwakeKeeper/                    # Companion daemon packaged under Awake's Tools\\
 ├── references/
 │   ├── PowerToys/                         # Ignored sparse checkout of PowerToys cmdpal sources
 │   └── MediaControlsExtension/            # Ignored upstream reference clone
@@ -35,20 +28,16 @@ This repo targets .NET 9 and `Microsoft.CommandPalette.Extensions` SDK v0.9+. It
 └── NpuCommandPaletteExtensions.sln        # Monorepo solution
 ```
 
-## Independent Extension Packages
+## Packages And Providers
 
-Each installable extension has its own:
+A provider is one `IExtension` implementation with its `[ExtensionName]CommandsProvider.cs`, provider ID, and COM class GUID. A package is one MSIX identity with one `Program.cs` COM server process. Most packages host one provider. `DockExtension` hosts four:
 
-- `.csproj`
-- `Package.appxmanifest`
-- `Program.cs` COM server host
-- `[ExtensionName].cs` `IExtension` implementation
-- `[ExtensionName]CommandsProvider.cs`
-- provider ID
-- MSIX package identity
-- COM class GUID
+- Each Dock provider is a class library (`ActionCenterExtension`, `TimeDateDockExtension`, `SimpleAnalyticsExtension`, `MediaControlsExtension`) with no manifest or `Program.cs`.
+- `DockExtension/Program.cs` registers all four `IExtension` classes with one COM server through the JPSoftworks toolkit's `ExtensionHostRunner`. The runner exits when Command Palette disposes any of them, which it does for all of them on reload or exit.
+- `DockExtension/Package.appxmanifest` declares one `com:Class` and one `uap3:AppExtension` per provider. Each keeps the class ID and app-extension ID it had as a separate package, so pins, Dock bands, and settings keep their command IDs; only the package family part of the Dock's `ProviderId` values changed (RUNBOOK, Dock migration).
+- Provider settings files are named per provider (`actionCenter.settings.json`, `timeDateDock.settings.json`, `mediaControlsDock.settings.json`), so they can share the package's `LocalState`.
 
-Do not share those identities between projects. Do share code, docs, build props, and conventions.
+Put a new Dock band in one of those libraries, or add a fifth library to `DockExtension`, rather than a new package: each package costs a process (about 45 MB). Never share a provider ID, COM class GUID, or app-extension ID. `tools/Test-RepositoryConventions.ps1` checks every class and app extension in every manifest.
 
 ## Standard Extension File Map
 
@@ -226,4 +215,4 @@ Good starting points:
 
 Do not copy large blocks blindly. Prefer matching SDK usage and adapting structure to this repo's conventions.
 
-`references/MediaControlsExtension` is an ignored clone of `https://github.com/jiripolasek/MediaControlsExtension`. The local `src/MediaControlsExtension` package is the adapted copy with separate package/provider identities and dock-specific fixes.
+`references/MediaControlsExtension` is an ignored clone of `https://github.com/jiripolasek/MediaControlsExtension`. The local `src/MediaControlsExtension` library is the adapted copy with its own provider identity and dock-specific fixes, hosted by `DockExtension`.

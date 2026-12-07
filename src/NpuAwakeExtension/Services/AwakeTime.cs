@@ -5,8 +5,6 @@ namespace NpuTools.Awake.Services;
 
 internal static class AwakeTime
 {
-    private static readonly string[] DayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
     public static long FromMinutes(int minutes)
     {
         return DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeSeconds();
@@ -27,36 +25,6 @@ internal static class AwakeTime
         }
 
         return target.ToUnixTimeSeconds();
-    }
-
-    public static bool IsScheduleActiveNow(AwakeSchedule schedule, DateTimeOffset nowLocal)
-    {
-        if (!schedule.Enabled || schedule.Days is not { Length: > 0 })
-        {
-            return false;
-        }
-
-        if (!TryParseHourMinute(schedule.Start, out var start) || !TryParseHourMinute(schedule.End, out var end))
-        {
-            return false;
-        }
-
-        var current = nowLocal.TimeOfDay;
-        if (start == end)
-            return schedule.Days.Contains((int)nowLocal.DayOfWeek);
-
-        if (start < end)
-            return schedule.Days.Contains((int)nowLocal.DayOfWeek) && current >= start && current < end;
-
-        // The after-midnight portion belongs to the previous selected day.
-        int currentDay = (int)nowLocal.DayOfWeek;
-        int selectedDay = current >= start ? currentDay : currentDay == 0 ? 6 : currentDay - 1;
-        return schedule.Days.Contains(selectedDay) && (current >= start || current < end);
-    }
-
-    public static string FormatDays(IEnumerable<int> days)
-    {
-        return string.Join(", ", days.Order().Select(day => day is >= 0 and <= 6 ? DayLabels[day] : day.ToString(CultureInfo.InvariantCulture)));
     }
 
     public static string FormatOverride(AwakeOverride? ov)

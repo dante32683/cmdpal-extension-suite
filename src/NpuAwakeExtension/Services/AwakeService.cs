@@ -22,10 +22,10 @@ internal sealed class AwakeService
         AwakeJson.AtomicWrite(AwakePaths.SettingsPath, settings, AwakeJsonContext.Default.AwakeSettings);
     }
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Service method — uniform call site via injection.")]
     public AwakeStatus GetStatus()
     {
         var state = AwakeJson.Read(AwakePaths.StatePath, new AwakeStateFile(), AwakeJsonContext.Default.AwakeStateFile);
-        var schedules = GetSchedules();
         int? pid = ReadDaemonPid();
         // Only discard the pid file on a definite mismatch; an undecidable
         // answer must not delete the record of a daemon that is still running.
@@ -39,17 +39,7 @@ internal sealed class AwakeService
         {
             DaemonPid = pid,
             Override = NormalizeOverride(state.Override),
-            Schedules = schedules,
-            Heartbeat = AwakeJson.Read(AwakePaths.HeartbeatPath, null!, AwakeJsonContext.Default.AwakeHeartbeat),
         };
-    }
-
-    [SuppressMessage("Performance", "CA1822", Justification = "Service method — uniform call site via injection.")]
-    public IReadOnlyList<AwakeSchedule> GetSchedules()
-    {
-        return AwakeJson.Read(AwakePaths.SchedulesPath, new List<AwakeSchedule>(), AwakeJsonContext.Default.ListAwakeSchedule)
-            .Where(s => s is not null && IsValidSchedule(s))
-            .ToList();
     }
 
     public bool ToggleDefaultAwake()
@@ -69,8 +59,7 @@ internal sealed class AwakeService
         var previous = AwakeJson.Read(AwakePaths.StatePath, new AwakeStateFile(), AwakeJsonContext.Default.AwakeStateFile);
         AwakeJson.AtomicWrite(AwakePaths.StatePath, awakeOverride is null ? new AwakeStateFile() : new AwakeStateFile { Override = awakeOverride }, AwakeJsonContext.Default.AwakeStateFile);
 
-        var schedules = GetSchedules();
-        if (awakeOverride is not null || schedules.Count > 0)
+        if (awakeOverride is not null)
         {
             if (EnsureDaemonRunning())
             {
@@ -83,47 +72,6 @@ internal sealed class AwakeService
 
         StopDaemon();
         return true;
-    }
-
-    public void SetSchedules(IEnumerable<AwakeSchedule> schedules)
-    {
-        var safe = schedules.Where(IsValidSchedule).ToList();
-        AwakeJson.AtomicWrite(AwakePaths.SchedulesPath, safe, AwakeJsonContext.Default.ListAwakeSchedule);
-        if (safe.Count > 0)
-        {
-            EnsureDaemonRunning();
-            return;
-        }
-
-        if (GetStatus().Override is null)
-        {
-            StopDaemon();
-        }
-    }
-
-    public void AddSchedule(AwakeSchedule schedule)
-    {
-        var schedules = GetSchedules().ToList();
-        schedules.Add(schedule);
-        SetSchedules(schedules);
-    }
-
-    public void ToggleSchedule(string id)
-    {
-        SetSchedules(GetSchedules().Select(s =>
-        {
-            if (s.Id == id)
-            {
-                s.Enabled = !s.Enabled;
-            }
-
-            return s;
-        }));
-    }
-
-    public void DeleteSchedule(string id)
-    {
-        SetSchedules(GetSchedules().Where(s => s.Id != id));
     }
 
     [SuppressMessage("Performance", "CA1822", Justification = "Service method — uniform call site via injection.")]
@@ -183,9 +131,10 @@ internal sealed class AwakeService
                     process.Kill(entireProcessTree: true);
                 }
             }
-            catch
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
             {
                 // Already stopped or inaccessible.
+                Debug.WriteLine($"Awake keeper kill skipped: {ex.GetType().Name}: {ex.Message}");
             }
         }
 
@@ -208,15 +157,6 @@ internal sealed class AwakeService
         return ov;
     }
 
-    private static bool IsValidSchedule(AwakeSchedule schedule)
-    {
-        return !string.IsNullOrWhiteSpace(schedule.Id) &&
-            schedule.Days is { Length: > 0 } &&
-            schedule.Days.All(d => d is >= 0 and <= 6) &&
-            AwakeTime.TryParseHourMinute(schedule.Start, out _) &&
-            AwakeTime.TryParseHourMinute(schedule.End, out _);
-    }
-
     private static int? ReadDaemonPid()
     {
         try
@@ -229,7 +169,7 @@ internal sealed class AwakeService
             string raw = File.ReadAllText(AwakePaths.DaemonPidPath).Trim();
             return int.TryParse(raw, out int pid) && pid > 0 ? pid : null;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -258,7 +198,7 @@ internal sealed class AwakeService
             // No process with this id — the pid file is stale.
             return DaemonTrust.NotOurs;
         }
-        catch
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
         {
             return DaemonTrust.Unknown;
         }
@@ -270,7 +210,7 @@ internal sealed class AwakeService
                 if (process.HasExited)
                     return DaemonTrust.NotOurs;
             }
-            catch
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
             {
                 return DaemonTrust.Unknown;
             }
@@ -308,7 +248,7 @@ internal sealed class AwakeService
                 Path.GetFileNameWithoutExtension(expectedPath),
                 StringComparison.OrdinalIgnoreCase);
         }
-        catch
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
         {
             return false;
         }
@@ -323,9 +263,10 @@ internal sealed class AwakeService
                 File.Delete(path);
             }
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Best effort cleanup.
+            Debug.WriteLine($"Awake cleanup of {Path.GetFileName(path)} skipped: {ex.GetType().Name}: {ex.Message}");
         }
     }
 }

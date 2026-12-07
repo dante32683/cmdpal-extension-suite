@@ -30,23 +30,24 @@ Each extension process provides the commands, pages, services, and package metad
 
 ## Current Extension Families
 
-### Dock Extensions
+### Dock (one package, four providers)
+
+`DockExtension` is one package and one process. It hosts four provider libraries, each keeping its own COM class, app-extension ID, provider ID, and settings file, so Command Palette still lists them as four extensions.
 
 - **ActionCenterExtension** — Quick Settings dock button and a Virtual Desktop dock band (active desktop name, read from the per-user Explorer `VirtualDesktops` registry key; undocumented but stable since Windows 10). Quick Settings uses `SendInput` (Win+A) and the state-toggle workaround for Command Palette focus behavior.
 - **TimeDateDockExtension** — Individually addable time and date dock buttons. Opens Notification Center on click.
 - **MediaControlsExtension** — Media playback dock controls with now-playing info, volume, and per-session switching.
-- **SimpleAnalyticsExtension** — Battery, Wi-Fi/network, and CPU dock/status analytics with settings-controlled visibility.
+- **SimpleAnalyticsExtension** — Battery, Wi-Fi/network, and CPU dock bands.
 
-### NPU Tools (implemented)
+### NPU tools
 
-- **NpuAwakeExtension** — Typed workflows, schedules, Smart Awake parsing, status dashboard, `NpuAwakeKeeper` daemon.
-- **NpuOrganizeExtension** — AI screenshot rename (`ImageDescriptionGenerator` → slug), content-indexed search, `NpuOrganizeKeeper` watcher daemon.
-- **NpuImageEditorExtension** — OCR (`OcrEngine`), background removal (`ImageObjectExtractor`), 2× upscale (`ImageScaler`).
-- **NpuTextToolsExtension** — Six AI rewrite modes via Phi `LanguageModel` (grammar, formal, concise, bullets, simplify, custom).
-- **NpuClipboardExtension** — Clipboard history recorder, search, filter by type, copy/paste/pin/delete/rename, `NpuClipboardKeeper` daemon.
-- **NpuNotesExtension** — Markdown notes with search, categories, related-note discovery, cleanup, rename, and move workflows.
-- **NpuObsidianExtension** — Obsidian vault search, capture, append, summarize, related-note discovery, rename, move, and delete workflows.
-- **NpuDevToolboxExtension** — Workspace discovery and quick-open actions with recent-workspace tracking and AI commit-message generation.
+- **NpuAwakeExtension** — Keep-awake toggle, Awake For, Awake Until, dashboard, Dock band, and the `NpuAwakeKeeper` daemon that holds the sleep-prevention request.
+- **NpuImageEditorExtension** — OCR (`OcrEngine`), background removal (`ImageObjectExtractor`), 2× upscale (`ImageScaler`). Planned to move into Windowsill's Flip as right-click actions.
+- **NpuTextToolsExtension** — Six AI rewrite modes via Phi `LanguageModel`. Installed but switched off in Command Palette.
+
+### Retired (2026-12-07)
+
+Clipboard, Organize, Notes, Obsidian, and Dev Toolbox were removed; their code is in Git history before commit `b35860f`. Windowsill's Stash replaced Clipboard and Glimpse replaced Organize.
 
 ## Key Gotchas
 

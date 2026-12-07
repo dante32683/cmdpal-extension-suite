@@ -56,8 +56,9 @@ internal sealed class NetworkService
                 LinkTransmitMbps = txMbps,
             };
         }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"Network info unavailable: {ex.Message}");
             return new NetworkInfo();
         }
     }

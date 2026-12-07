@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.CommandPalette.Extensions;
 using Microsoft.CommandPalette.Extensions.Toolkit;
 using NpuTools.Awake.Commands;
@@ -23,12 +25,9 @@ internal sealed partial class NpuAwakeCommandsProvider : CommandProvider
         Settings = _settingsManager.Settings;
 
         // Daemon is killed when the extension process is killed (e.g. on CmdPal reload).
-        // Restart it on startup if an active override or schedules are still persisted.
-        var status = _awakeService.GetStatus();
-        if (status.Override != null || status.Schedules.Count > 0)
-        {
-            _awakeService.EnsureDaemonRunning();
-        }
+        // Restart it if an active override is still persisted. Off the constructor
+        // because it reads files and may spawn a process.
+        _ = Task.Run(RestartDaemonIfOverrideActive);
 
         _commands =
         [
@@ -37,8 +36,6 @@ internal sealed partial class NpuAwakeCommandsProvider : CommandProvider
             new CommandItem(new AwakeUntilPage(_awakeService)) { Title = "Awake Until…", Subtitle = "Type a local time, then press Enter", Icon = AwakeVisuals.Calendar },
             new CommandItem(new LetSleepCommand(_awakeService)) { Title = "Let Sleep", Subtitle = "Cancel active manual keep-awake", Icon = AwakeVisuals.Moon },
             new CommandItem(new AwakeDashboardPage(_awakeService)) { Title = "Awake Dashboard", Subtitle = "Status, shortcuts, daemon controls", Icon = AwakeVisuals.List },
-            new CommandItem(new AwakeSchedulesPage(_awakeService)) { Title = "Awake Schedules", Subtitle = "Add, pause, resume, and delete schedules", Icon = AwakeVisuals.Calendar },
-            new CommandItem(new SmartAwakePage(_awakeService)) { Title = "Smart Awake", Subtitle = "Type a natural language request, then press Enter", Icon = AwakeVisuals.Sparkle },
         ];
 
         _dockBands =
@@ -49,7 +46,20 @@ internal sealed partial class NpuAwakeCommandsProvider : CommandProvider
 
     public override ICommandItem[] TopLevelCommands() => _commands;
 
-    public override IFallbackCommandItem[] FallbackCommands() => [new AwakeFallbackCommandItem(_awakeService)];
-
     public override ICommandItem[]? GetDockBands() => _dockBands;
+
+    private void RestartDaemonIfOverrideActive()
+    {
+        try
+        {
+            if (_awakeService.GetStatus().Override is not null)
+            {
+                _awakeService.EnsureDaemonRunning();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        {
+            Debug.WriteLine($"Awake daemon restart failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
 }
