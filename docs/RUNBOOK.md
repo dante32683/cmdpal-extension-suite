@@ -69,7 +69,7 @@ Installed extensions are Release builds registered from a per-user folder outsid
 
 The script builds each package as an unsigned Release MSIX into `.artifacts\install`, then stops Command Palette, the packages' COM servers, and `NpuAwakeKeeper`, extracts each MSIX to `%LOCALAPPDATA%\Programs\CmdPalExtensions\<PackageName>`, registers it with `Add-AppxPackage -Register` (Developer Mode), and restarts Command Palette if it was running. Everything is built before anything is stopped, so a failed build changes nothing.
 
-A registration from another folder (for example an old Debug registration from `bin`) is removed with `-PreserveApplicationData` first, which keeps the package's settings. Without that switch, removing a package deletes `%LOCALAPPDATA%\Packages\<PackageFamilyName>`, and MSIX redirects the extension's `%LOCALAPPDATA%` writes there.
+A registration from another folder (for example an old Debug registration from `bin`) is removed with `-PreserveApplicationData` first, which keeps the package's settings. Without that switch, removing a package deletes `%LOCALAPPDATA%\Packages\<PackageFamilyName>`, whose `LocalState` holds the provider's Command Palette settings file. Data an extension writes under `%LOCALAPPDATA%` itself (Awake's `NpuTools\Awake`) is not redirected and survives an uninstall.
 
 This is the dev loop too: change code, run the gate, run the script for the changed project, and check the result in Command Palette (AGENTS.md, Verification).
 
