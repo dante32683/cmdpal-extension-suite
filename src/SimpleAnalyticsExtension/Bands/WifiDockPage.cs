@@ -6,8 +6,7 @@ using Microsoft.CommandPalette.Extensions.Toolkit;
 
 namespace SimpleAnalyticsExtension;
 
-#pragma warning disable CA1001  // timer is process-lifetime; extension exits with the host
-internal sealed partial class WifiDockPage : ListPage
+internal sealed partial class WifiDockPage : ListPage, IDisposable
 {
     private const string IconWifiFull = "\uE701";
     private const string IconWifi1 = "\uE872";
@@ -51,6 +50,8 @@ internal sealed partial class WifiDockPage : ListPage
     }
 
     public override IListItem[] GetItems() => [_wifiItem];
+
+    public void Dispose() => _timer.Dispose();
 
     private void Refresh(object? _)
     {
