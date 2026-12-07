@@ -17,7 +17,7 @@ Status: in progress
 - Time Date Dock: individually addable configurable time and date dock buttons that open Notification Center.
 - Media Controls Dock: media playback controls with compact dock subtitle suppression and native glyph controls.
 - Simple Analytics: individually addable battery, Wi-Fi/network, and CPU dock/status views.
-- NPU Awake: toggle, timed duration, until local time, schedules, dashboard, Smart Awake, fallback commands, and daemon integration.
+- NPU Awake: toggle, timed duration, until local time, dashboard, dock band, and daemon integration. Smart Awake and schedules were removed.
 
 ## Implemented Extensions (continued)
 
@@ -31,7 +31,7 @@ Status: in progress
 
 ## Tests
 
-- `NpuTools.Tests`: xUnit project targeting `net9.0-windows10.0.26100.0` with 172 tests at the 2026-09-14 audit. Coverage includes organize naming/policy, production text-rewrite prompts, clipboard classification/settings/storage/sync/security, note storage/search, Obsidian parsing/search/URI handling, and Awake JSON/time/smart parsing. Tests use isolated temporary storage and pass through `./scripts/check.ps1`.
+- `NpuTools.Tests`: xUnit project targeting `net9.0-windows10.0.26100.0` with 172 tests at the 2026-09-14 audit. Coverage includes organize naming/policy, production text-rewrite prompts, clipboard classification/settings/storage/sync/security, note storage/search, Obsidian parsing/search/URI handling, and Awake JSON/time parsing. Tests use isolated temporary storage and pass through `./scripts/check.ps1`.
 
 ## Next Work
 

@@ -47,10 +47,8 @@ All priority features from the migration plan are implemented.
 | Awake Until (local time) | ✅ |
 | Screen-off mode | ✅ |
 | Awake Dashboard | ✅ |
-| Schedules (add/pause/resume/delete) | ✅ |
-| Smart Awake (Phi natural-language) | ✅ |
 | Dock band (status + toggle) | ✅ |
-| AwakeKeeper daemon | ✅ |
+| AwakeKeeper daemon (event-driven; Smart Awake and schedules removed) | ✅ |
 
 ---
 

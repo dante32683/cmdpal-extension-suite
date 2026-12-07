@@ -16,7 +16,7 @@ internal static class AwakeJson
             string raw = File.ReadAllText(path).Trim();
             return raw.Length == 0 ? fallback : JsonSerializer.Deserialize(raw, typeInfo) ?? fallback;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return fallback;
         }

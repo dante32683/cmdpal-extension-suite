@@ -27,9 +27,9 @@ internal sealed partial class AwakeDashboardPage : ListPage
             new ListItem(new ToggleAwakeCommand(_awakeService))
             {
                 Title = AwakeTime.FormatOverride(status.Override),
-                Subtitle = status.HasActiveSchedule ? "Schedule is active" : "Manual/session state",
-                Icon = status.Override is null && !status.HasActiveSchedule ? AwakeVisuals.Moon : AwakeVisuals.Power,
-                Tags = [status.Override is null && !status.HasActiveSchedule ? AwakeVisuals.MutedTag("sleep allowed") : AwakeVisuals.StatusTag("active")],
+                Subtitle = "Manual/session state",
+                Icon = status.Override is null ? AwakeVisuals.Moon : AwakeVisuals.Power,
+                Tags = [status.Override is null ? AwakeVisuals.MutedTag("sleep allowed") : AwakeVisuals.StatusTag("active")],
             },
             new ListItem(new AwakeForPage(_awakeService))
             {
@@ -51,31 +51,17 @@ internal sealed partial class AwakeDashboardPage : ListPage
                 Subtitle = "Cancel the active manual keep-awake session",
                 Icon = AwakeVisuals.Moon,
             },
-            new ListItem(new AwakeSchedulesPage(_awakeService))
-            {
-                Title = "Awake Schedules",
-                Subtitle = $"{status.Schedules.Count(s => s.Enabled)}/{status.Schedules.Count} enabled",
-                Icon = AwakeVisuals.Calendar,
-                Tags = [status.Schedules.Count > 0 ? AwakeVisuals.StatusTag("configured") : AwakeVisuals.MutedTag("none")],
-            },
-            new ListItem(new SmartAwakePage(_awakeService))
-            {
-                Title = "Smart Awake",
-                Subtitle = "Natural language duration, until, schedule, status, or stop",
-                Icon = AwakeVisuals.Sparkle,
-                Tags = [AwakeVisuals.MutedTag("type request")],
-            },
             new ListItem(new NoOpCommand())
             {
                 Title = status.DaemonPid is int pid ? $"Daemon running: PID {pid}" : "Daemon stopped",
-                Subtitle = status.Heartbeat is null ? "No heartbeat yet" : $"Last heartbeat: {AwakeTime.FormatRemaining(status.Heartbeat.TimestampUtc + 60)} freshness",
+                Subtitle = "Holds the sleep-prevention request while an override is active",
                 Icon = status.DaemonPid is null ? AwakeVisuals.Stop : AwakeVisuals.Check,
                 Tags = [status.DaemonPid is null ? AwakeVisuals.MutedTag("stopped") : AwakeVisuals.StatusTag("running")],
             },
             new ListItem(new StopDaemonCommand(_awakeService))
             {
                 Title = "Stop Awake Daemon",
-                Subtitle = "Advanced: scheduled awake windows will not apply until daemon restarts",
+                Subtitle = "Advanced: keep-awake stops applying until the daemon restarts",
                 Icon = AwakeVisuals.Stop,
                 Tags = [AwakeVisuals.WarningTag("advanced")],
             },

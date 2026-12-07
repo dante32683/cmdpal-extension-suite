@@ -12,7 +12,7 @@ This repo targets .NET 9 and `Microsoft.CommandPalette.Extensions` SDK v0.9+. It
 │   ├── TimeDateDockExtension/             # Configurable time/date dock extension
 │   ├── MediaControlsExtension/            # Media playback dock controls
 │   ├── SimpleAnalyticsExtension/          # Battery/Wi-Fi/CPU dock analytics
-│   ├── NpuAwakeExtension/                 # NPU Awake — toggle, schedules, Smart Awake, daemon
+│   ├── NpuAwakeExtension/                 # NPU Awake — toggle, For, Until, dashboard, dock, daemon
 │   ├── NpuOrganizeExtension/              # NPU Organize — AI screenshot rename and search
 │   ├── NpuOrganizeKeeper/                 # Companion watcher daemon for NpuOrganizeExtension
 │   ├── NpuImageEditorExtension/           # NPU Image Editor — OCR, background removal, upscale
