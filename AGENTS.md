@@ -17,6 +17,9 @@ Before editing:
    - `docs/BUGS.md` — known and resolved defects
    - `docs/ROADMAP.md` — current and planned scope
 
+For Command Palette SDK API details (page types, commands, and content types), read
+`.github/instructions/cmdpal-extension.instructions.md`.
+
 Treat `docs/extensions/` as archived history unless a canonical document explicitly points to a file there.
 
 ## Non-negotiable engineering rules
