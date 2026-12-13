@@ -33,8 +33,8 @@ internal sealed partial class DockHeadItem : ListItemBase, IDisposable
         this._settingsManager = settingsManager;
         this._settingsManager.Settings.SettingsChanged += this.SettingsOnSettingsChanged;
 
-        this._currentMediaSource = this._mediaService.CurrentSource;
         this._updateMediaInfo = new(150, () => this.Update(this._currentMediaSource));
+        this.SetCurrentMediaSource(this._mediaService.CurrentSource);
 
         this._mediaContextCommands = [
 
@@ -62,20 +62,7 @@ internal sealed partial class DockHeadItem : ListItemBase, IDisposable
 
     private void CurrentMediaSourceChanged(object? sender, MediaSource? arg)
     {
-        lock (this._currentMediaSourceLock)
-        {
-            if (this._currentMediaSource != null)
-            {
-                this._currentMediaSource.PropChanged -= this.MediaSourceOnPropChanged;
-            }
-
-            this._currentMediaSource = arg;
-
-            if (this._currentMediaSource != null)
-            {
-                this._currentMediaSource.PropChanged += this.MediaSourceOnPropChanged;
-            }
-        }
+        this.SetCurrentMediaSource(arg);
 
         // Update text immediately so the tooltip is correct when RaiseItemsChanged fires
         // synchronously from MediaControlsExtensionPage — the throttled Update() runs 150 ms
@@ -92,6 +79,24 @@ internal sealed partial class DockHeadItem : ListItemBase, IDisposable
         }
 
         this._updateMediaInfo?.Invoke();
+    }
+
+    private void SetCurrentMediaSource(MediaSource? source)
+    {
+        lock (this._currentMediaSourceLock)
+        {
+            if (this._currentMediaSource != null)
+            {
+                this._currentMediaSource.PropChanged -= this.MediaSourceOnPropChanged;
+            }
+
+            this._currentMediaSource = source;
+
+            if (this._currentMediaSource != null)
+            {
+                this._currentMediaSource.PropChanged += this.MediaSourceOnPropChanged;
+            }
+        }
     }
 
     private void Update(MediaSource? mediaSource)
@@ -170,6 +175,7 @@ internal sealed partial class DockHeadItem : ListItemBase, IDisposable
         {
             this._settingsManager.Settings.SettingsChanged -= this.SettingsOnSettingsChanged;
             this._mediaService.CurrentMediaSourceChanged -= this.CurrentMediaSourceChanged;
+            this.SetCurrentMediaSource(null);
             this._updateMediaInfo.Dispose();
         }
     }

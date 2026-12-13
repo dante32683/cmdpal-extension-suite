@@ -247,6 +247,7 @@ private void OnSettingsChanged(object sender, Settings args) => RaiseItemsChange
 - `GetItems()` is **dynamic** — filter by settings and current state at call time so toggling a setting or changing state hides/shows buttons immediately without a restart.
 - Mutating a `ListItem`'s `Title`, `Subtitle`, or `Icon` is reflected in the dock live.
 - **Prefer event-driven updates over polling timers for system state transitions.** For example, subscribe to WinRT `Battery.AggregateBattery.ReportUpdated` to update battery/charging state immediately, and use the 30 s polling timer purely as a fallback.
+- **Reconcile instead of trusting one change event.** When a source raises several related signals, re-read the displayed state on each and update only what differs, so one missed event cannot freeze a band. Media Controls re-reads its session on `MediaPropertiesChanged`, `PlaybackInfoChanged`, `TimelinePropertiesChanged`, and every session-list change, and keeps exactly one tracked `MediaSource` per session (no untracked copies).
 
 ### Refresh cadence
 

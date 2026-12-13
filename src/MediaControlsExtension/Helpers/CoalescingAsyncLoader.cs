@@ -9,6 +9,9 @@ namespace JPSoftworks.MediaControlsExtension.Helpers;
 internal sealed partial class CoalescingAsyncLoader<TArg, TResult> : IDisposable
     where TResult : class
 {
+    // Schedule runs on whichever thread raised the triggering event, so swapping the
+    // cancellation source must not interleave.
+    private readonly Lock _scheduleLock = new();
     private int _version;
     private CancellationTokenSource? _cts;
     private TResult? _currentResult;
@@ -28,14 +31,23 @@ internal sealed partial class CoalescingAsyncLoader<TArg, TResult> : IDisposable
 
     public TResult? CurrentResult => this._currentResult;
 
+    /// <summary>
+    /// Starts a load for <paramref name="arg"/> and cancels the token of any load still running,
+    /// so only the newest load's result is published.
+    /// </summary>
     public void Schedule(TArg arg)
     {
-        this._cts?.Cancel();
-        this._cts?.Dispose();
-        this._cts = new CancellationTokenSource();
+        int myVersion;
+        CancellationToken ct;
+        lock (this._scheduleLock)
+        {
+            this._cts?.Cancel();
+            this._cts?.Dispose();
+            this._cts = new CancellationTokenSource();
 
-        int myVersion = ++this._version;
-        var ct = this._cts.Token;
+            myVersion = ++this._version;
+            ct = this._cts.Token;
+        }
 
         _ = this.RunLoaderAsync(arg, myVersion, ct);
     }
@@ -84,8 +96,13 @@ internal sealed partial class CoalescingAsyncLoader<TArg, TResult> : IDisposable
 
     public void Dispose()
     {
-        this._cts?.Cancel();
-        this._cts?.Dispose();
+        lock (this._scheduleLock)
+        {
+            this._cts?.Cancel();
+            this._cts?.Dispose();
+            this._cts = null;
+        }
+
         this.DisposeResult(this._currentResult);
 
         this._onResultChanged = null; // or make it nullable and set to null

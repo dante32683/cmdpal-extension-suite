@@ -40,8 +40,8 @@ internal sealed partial class NowPlayingListItem : ListItemBase, IDisposable
         this._settingsManager = settingsManager;
         this._settingsManager.Settings.SettingsChanged += this.SettingsOnSettingsChanged;
 
-        this._currentMediaSource = this._mediaService.CurrentSource;
         this._updateMediaInfo = new(150, () => this.Update(this._currentMediaSource));
+        this.SetCurrentMediaSource(this._mediaService.CurrentSource);
 
         this._mediaContextCommands = [
             new CommandContextItem(new BringAssociatedAppToFrontCommand(this._mediaService)) { RequestedShortcut = Chords.SwitchToApplication, Icon = Icons.SwitchApps },
@@ -63,6 +63,12 @@ internal sealed partial class NowPlayingListItem : ListItemBase, IDisposable
 
     private void CurrentMediaSourceChanged(object? sender, MediaSource? arg)
     {
+        this.SetCurrentMediaSource(arg);
+        this._updateMediaInfo?.Invoke();
+    }
+
+    private void SetCurrentMediaSource(MediaSource? source)
+    {
         lock (this._currentMediaSourceLock)
         {
             if (this._currentMediaSource != null)
@@ -70,15 +76,13 @@ internal sealed partial class NowPlayingListItem : ListItemBase, IDisposable
                 this._currentMediaSource.PropChanged -= this.MediaSourceOnPropChanged;
             }
 
-            this._currentMediaSource = arg;
+            this._currentMediaSource = source;
 
             if (this._currentMediaSource != null)
             {
                 this._currentMediaSource.PropChanged += this.MediaSourceOnPropChanged;
             }
         }
-
-        this._updateMediaInfo?.Invoke();
     }
 
     private void Update(MediaSource? mediaSource)
@@ -166,6 +170,7 @@ internal sealed partial class NowPlayingListItem : ListItemBase, IDisposable
         {
             this._settingsManager.Settings.SettingsChanged -= this.SettingsOnSettingsChanged;
             this._mediaService.CurrentMediaSourceChanged -= this.CurrentMediaSourceChanged;
+            this.SetCurrentMediaSource(null);
             this._updateMediaInfo.Dispose();
         }
     }
