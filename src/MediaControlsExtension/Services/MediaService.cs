@@ -24,8 +24,12 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
 
     private readonly ThrottledAction _refreshAction;
 
-    private readonly List<MediaSource> _sources = [];
+    // Guards _sourcesByAppId and CurrentSource: session events and the throttled refresh
+    // arrive on different threads.
+    private readonly Lock _sourcesLock = new();
     private readonly Dictionary<string, MediaSource> _sourcesByAppId = new();
+    private readonly List<MediaSource> _sourcesInOrder = [];
+    private MediaSource[] _sources = [];
 
     private bool _disposed;
     private bool _hasPendingCurrentMediaPlaybackChanged;
@@ -40,7 +44,9 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
         get;
         private set
         {
-            if (Equals(field, value))
+            // Compare instances, not app IDs: MediaSource.Equals matches by app ID, which once kept a
+            // replaced source here while the dock band listened to it and showed a stale track.
+            if (ReferenceEquals(field, value))
             {
                 return;
             }
@@ -67,7 +73,8 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public IEnumerable<MediaSource> Sources => this._sources;
+    /// <summary>A snapshot of the tracked sources; safe to enumerate on any thread.</summary>
+    public IReadOnlyList<MediaSource> Sources => Volatile.Read(ref this._sources);
 
     public bool IsLoading
     {
@@ -104,14 +111,18 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
             this._sessionManager!.CurrentSessionChanged -= this.SessionManagerOnCurrentSessionChanged;
         }
 
-        foreach (var source in this._sourcesByAppId.Values)
+        lock (this._sourcesLock)
         {
-            source.Dispose();
-        }
+            foreach (var source in this._sourcesByAppId.Values)
+            {
+                source.Dispose();
+            }
 
-        this.CurrentSource = null;
-        this._sources.Clear();
-        this._sourcesByAppId.Clear();
+            this.CurrentSource = null;
+            this._sources = [];
+            this._sourcesInOrder.Clear();
+            this._sourcesByAppId.Clear();
+        }
 
         this._refreshAction.Dispose();
         this._mediaSourcesChangedAction.Dispose();
@@ -139,14 +150,7 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
 
         this.Initialized?.Invoke(this, EventArgs.Empty);
 
-        this.UpdateCurrentSource();
-        this.Refresh();
-    }
-
-    private void UpdateCurrentSource()
-    {
-        var currentSession = this._sessionManager?.GetCurrentSession();
-        this.CurrentSource = currentSession != null ? this._sourcesByAppId.GetValueOrDefault(currentSession.SourceAppUserModelId) ?? new MediaSource(currentSession) : null;
+        this.RefreshCore();
     }
 
     private void Refresh()
@@ -154,66 +158,47 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
         this._refreshAction.Invoke();
     }
 
+    /// <summary>
+    /// Reconciles the tracked sources with the manager's sessions and picks the current one.
+    /// Every source, the current one included, lives in <see cref="_sourcesByAppId"/>, so each
+    /// session has exactly one source listening to it.
+    /// </summary>
     private void RefreshCore()
     {
+        if (this._disposed || this._sessionManager is not { } manager)
+        {
+            return;
+        }
+
         this.IsLoading = true;
         try
         {
-            var sessions = this._sessionManager?.GetSessions() ?? [];
-            var currentAppIds = sessions.Select(s => s.SourceAppUserModelId).ToHashSet();
-            var changed = false;
-
-            // Remove sources that no longer exist
-            var toRemove = this._sourcesByAppId.Keys.Except(currentAppIds).ToList();
-            foreach (var appId in toRemove)
+            lock (this._sourcesLock)
             {
-                if (this._sourcesByAppId.TryGetValue(appId, out var source))
+                var changed = this.ReconcileSources(manager.GetSessions() ?? []);
+
+                var currentSession = manager.GetCurrentSession();
+                MediaSource? current = null;
+                if (currentSession != null && !this._sourcesByAppId.TryGetValue(currentSession.SourceAppUserModelId, out current))
                 {
-                    this._sources.Remove(source);
-                    this._sourcesByAppId.Remove(appId);
-
-                    try
-                    {
-                        source.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogError(ex);
-                    }
-
+                    // The current session appeared after GetSessions() ran; track it like any other.
+                    current = this.AddSource(currentSession);
                     changed = true;
                 }
-            }
 
-            // Add new sources or update existing ones with fresh session instances
-            foreach (var session in sessions)
-            {
-                var appId = session.SourceAppUserModelId;
-
-                if (this._sourcesByAppId.TryGetValue(appId, out var existingSource))
+                if (changed)
                 {
-                    existingSource.UpdateSession(session);
+                    Volatile.Write(ref this._sources, [.. this._sourcesInOrder]);
+                    this._hasPendingMediaSourcesChanged = true;
+                    this._mediaSourcesChangedAction.Invoke();
                 }
-                else
-                {
-                    var newSource = new MediaSource(session);
-                    this._sources.Add(newSource);
-                    this._sourcesByAppId[appId] = newSource;
-                    changed = true;
-                }
-            }
 
-            if (changed)
-            {
-                this._hasPendingMediaSourcesChanged = true;
-                this._mediaSourcesChangedAction.Invoke();
+                this.CurrentSource = current;
             }
-
-            this.UpdateCurrentSource();
         }
-        catch (OperationCanceledException)
+        catch (Exception ex)
         {
-            // Ignore cancellation
+            Logger.LogError("Failed to refresh media sessions", ex);
         }
         finally
         {
@@ -221,9 +206,60 @@ internal sealed partial class MediaService : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <returns>True when a source was added or removed.</returns>
+    private bool ReconcileSources(IReadOnlyList<GlobalSystemMediaTransportControlsSession> sessions)
+    {
+        var changed = false;
+        var currentAppIds = sessions.Select(s => s.SourceAppUserModelId).ToHashSet();
+
+        foreach (var appId in this._sourcesByAppId.Keys.Except(currentAppIds).ToList())
+        {
+            var source = this._sourcesByAppId[appId];
+            this._sourcesByAppId.Remove(appId);
+            this._sourcesInOrder.Remove(source);
+            Logger.LogInformation($"Media session ended: {appId}");
+
+            try
+            {
+                source.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex);
+            }
+
+            changed = true;
+        }
+
+        foreach (var session in sessions)
+        {
+            if (this._sourcesByAppId.TryGetValue(session.SourceAppUserModelId, out var existingSource))
+            {
+                // Moves events to a replaced session object and re-reads it.
+                existingSource.UpdateSession(session);
+            }
+            else
+            {
+                this.AddSource(session);
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    private MediaSource AddSource(GlobalSystemMediaTransportControlsSession session)
+    {
+        var source = new MediaSource(session);
+        this._sourcesByAppId[session.SourceAppUserModelId] = source;
+        this._sourcesInOrder.Add(source);
+        Logger.LogInformation($"Media session started: {session.SourceAppUserModelId}");
+        return source;
+    }
+
     private void SessionManagerOnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
     {
-        this.UpdateCurrentSource();
+        this.Refresh();
     }
 
     private void SessionManagerOnSessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args)

@@ -42,5 +42,8 @@
     <Compile Include="..\NpuAwakeExtension\Services\AwakeTime.cs" Link="Awake\AwakeTime.cs" />
     <Compile Include="..\NpuAwakeExtension\Services\AwakeJsonContext.cs" Link="Awake\AwakeJsonContext.cs" />
     <Compile Include="..\NpuAwakeExtension\Services\AwakeJson.cs" Link="Awake\AwakeJson.cs" />
+    <!-- Media Controls: pure update policy and the latest-wins loader behind the now-playing band -->
+    <Compile Include="..\MediaControlsExtension\Model\MediaUpdateTrigger.cs" Link="MediaControls\MediaUpdateTrigger.cs" />
+    <Compile Include="..\MediaControlsExtension\Helpers\CoalescingAsyncLoader.cs" Link="MediaControls\CoalescingAsyncLoader.cs" />
   </ItemGroup>
 </Project>

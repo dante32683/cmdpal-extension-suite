@@ -13,10 +13,11 @@ namespace JPSoftworks.MediaControlsExtension.Model;
 
 internal sealed partial class MediaSource : BaseObservable, IDisposable
 {
-    internal sealed record MediaUpdateRequest(bool UpdatePlayback, bool UpdateMediaProperties);
-
-    private readonly CoalescingAsyncLoader<MediaUpdateRequest, object> _mediaUpdateLoader;
+    private readonly CoalescingAsyncLoader<GlobalSystemMediaTransportControlsSession, object> _mediaUpdateLoader;
     private readonly CoalescingAsyncLoader<IRandomAccessStreamReference?, ThumbnailInfo> _thumbnailLoader;
+    private readonly PendingMediaUpdate _pendingUpdate = new();
+    private readonly Lock _applyLock = new();
+    private string? _trackKey;
     private bool _disposed;
 
     public event EventHandler? MediaPropertiesUpdated;
@@ -81,23 +82,23 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
 
     public GlobalSystemMediaTransportControlsSession Session { get; private set; }
 
+    /// <summary>
+    /// Points this source at the session object the manager reports now. Windows can replace an app's
+    /// session object while its app ID stays the same, so events move to the new object, and the
+    /// source re-reads it in case a change happened while it listened to the old one.
+    /// </summary>
     public void UpdateSession(GlobalSystemMediaTransportControlsSession session)
     {
-        this.UnhookSession();
-        this.Session = session;
-        this.HookSession();
-    }
+        ArgumentNullException.ThrowIfNull(session);
 
-    public void UpdateSessionWhenDifferent(GlobalSystemMediaTransportControlsSession session)
-    {
-        if (session == this.Session)
+        if (!ReferenceEquals(session, this.Session))
         {
-            return;
+            this.UnhookSession();
+            this.Session = session;
+            this.HookSession();
         }
 
-        this.UnhookSession();
-        this.Session = session;
-        this.HookSession();
+        this.TriggerUpdate(MediaUpdateTrigger.Reconcile);
     }
 
     private bool _eventsSubscribed;
@@ -108,6 +109,7 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
         {
             this.Session.MediaPropertiesChanged += this.SessionOnMediaPropertiesChanged;
             this.Session.PlaybackInfoChanged += this.SessionOnPlaybackInfoChanged;
+            this.Session.TimelinePropertiesChanged += this.SessionOnTimelinePropertiesChanged;
             this._eventsSubscribed = true;
         }
         catch (Exception ex)
@@ -125,6 +127,7 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
             {
                 this.Session.MediaPropertiesChanged -= this.SessionOnMediaPropertiesChanged;
                 this.Session.PlaybackInfoChanged -= this.SessionOnPlaybackInfoChanged;
+                this.Session.TimelinePropertiesChanged -= this.SessionOnTimelinePropertiesChanged;
             }
             catch
             {
@@ -141,7 +144,6 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
 
         this.Session = session;
         this.SessionId = session.SourceAppUserModelId;
-        this.UpdateSession(this.Session);
 
         this._thumbnailLoader = new(
             static (reference, token) => ThumbnailLoader.LoadAsync(reference, 20, 20, token),
@@ -157,20 +159,17 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
         );
 
         this._mediaUpdateLoader = new(
-            async (request, token) =>
+            async (sessionToRead, token) =>
             {
-                await this.UpdatePropertiesFromSession(
-                    this.Session,
-                    request.UpdatePlayback,
-                    request.UpdateMediaProperties,
-                    token);
+                await this.UpdatePropertiesFromSession(sessionToRead, token);
                 return null;
             },
             _ => { },
             _ => { }
         );
 
-        this.TriggerUpdate(true, true);
+        this.HookSession();
+        this.TriggerUpdate(MediaUpdateTrigger.All);
     }
 
     public void Dispose()
@@ -206,24 +205,36 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
         GlobalSystemMediaTransportControlsSession sender,
         PlaybackInfoChangedEventArgs args)
     {
-        this.TriggerUpdate(true, false);
+        this.TriggerUpdate(MediaUpdateTrigger.PlaybackInfoChanged);
     }
 
     private void SessionOnMediaPropertiesChanged(
         GlobalSystemMediaTransportControlsSession sender,
         MediaPropertiesChangedEventArgs args)
     {
-        this.TriggerUpdate(true, true);
+        this.TriggerUpdate(MediaUpdateTrigger.MediaPropertiesChanged);
     }
 
-    private void TriggerUpdate(bool playback, bool mediaProps)
+    // Players raise TimelinePropertiesChanged every few seconds while playing and when a track
+    // starts. MediaPropertiesChanged alone is not enough: on 2026-12-12 the Spotify dock band kept
+    // an old title for minutes while a freshly started subscriber saw every change. Reconciling on
+    // the timeline signal re-syncs the source within one tick; a read that changes nothing raises nothing.
+    private void SessionOnTimelinePropertiesChanged(
+        GlobalSystemMediaTransportControlsSession sender,
+        TimelinePropertiesChangedEventArgs args)
+    {
+        this.TriggerUpdate(MediaUpdateTrigger.Reconcile);
+    }
+
+    private void TriggerUpdate(MediaUpdateTrigger trigger)
     {
         if (this._disposed)
         {
             return;
         }
 
-        this._mediaUpdateLoader.Schedule(new(playback, mediaProps));
+        this._pendingUpdate.Add(trigger);
+        this._mediaUpdateLoader.Schedule(this.Session);
     }
 
     private void ScheduleThumbnailUpdate(IRandomAccessStreamReference? thumbnailRef)
@@ -233,8 +244,6 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
 
     private async Task UpdatePropertiesFromSession(
         GlobalSystemMediaTransportControlsSession session,
-        bool updatePlayback,
-        bool updateMediaProperties,
         CancellationToken cancellationToken)
     {
         if (this.AppInfo == null)
@@ -251,49 +260,73 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
             }
         }
 
+        GlobalSystemMediaTransportControlsSessionMediaProperties? mediaProperties;
+        bool isPlaying;
         try
         {
-            this.IsPlaying = session.GetPlaybackInfo()?.PlaybackStatus ==
-                             GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-
-            if (updateMediaProperties)
-            {
-                var mediaProperties = await session.TryGetMediaPropertiesAsync()!;
-                if (mediaProperties != null)
-                {
-                    this.HasProperties = true;
-                    this.Name = mediaProperties.Title ?? string.Empty;
-                    this.Artist = mediaProperties.Artist ?? string.Empty;
-                    this.PlaybackType = mediaProperties.PlaybackType ?? MediaPlaybackType.Unknown;
-                    if (mediaProperties.Thumbnail != null)
-                    {
-                        this.ScheduleThumbnailUpdate(mediaProperties.Thumbnail);
-                    }
-                }
-                else
-                {
-                    this.HasProperties = false;
-                    this.Name = string.Empty;
-                    this.Artist = string.Empty;
-                    this.PlaybackType = MediaPlaybackType.Unknown;
-                    this.ThumbnailInfo = null;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // ignore this exception, it is expected when the task is cancelled
+            mediaProperties = await session.TryGetMediaPropertiesAsync()!;
+            isPlaying = session.GetPlaybackInfo()?.PlaybackStatus ==
+                        GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
         }
         catch (Exception ex)
         {
-            Logger.LogError("Failed to update properties for " + session.SourceAppUserModelId, ex);
+            // The triggers stay pending, so the next session event retries them.
+            Logger.LogError("Failed to read the media session of " + session.SourceAppUserModelId, ex);
+            return;
         }
 
-        if (updatePlayback)
+        // A newer read was scheduled while this one waited; it applies the pending triggers instead,
+        // so an older, slower read can never overwrite newer track details.
+        if (cancellationToken.IsCancellationRequested || this._disposed)
+        {
+            return;
+        }
+
+        MediaUpdateTrigger trigger;
+        bool playbackChanged;
+        bool mediaChanged;
+        lock (this._applyLock)
+        {
+            trigger = this._pendingUpdate.Take();
+
+            playbackChanged = this.IsPlaying != isPlaying;
+            this.IsPlaying = isPlaying;
+
+            var oldMedia = (this.HasProperties, this.Name, this.Artist, this.PlaybackType);
+            var oldTrackKey = this._trackKey;
+            if (mediaProperties != null)
+            {
+                this.HasProperties = true;
+                this.Name = mediaProperties.Title ?? string.Empty;
+                this.Artist = mediaProperties.Artist ?? string.Empty;
+                this.PlaybackType = mediaProperties.PlaybackType ?? MediaPlaybackType.Unknown;
+                this._trackKey = string.Join('\u001f', this.Name, this.Artist, mediaProperties.AlbumTitle ?? string.Empty);
+
+                if (mediaProperties.Thumbnail != null &&
+                    MediaUpdatePolicy.ShouldReloadThumbnail(trigger, oldTrackKey != this._trackKey))
+                {
+                    this.ScheduleThumbnailUpdate(mediaProperties.Thumbnail);
+                }
+            }
+            else
+            {
+                this.HasProperties = false;
+                this.Name = string.Empty;
+                this.Artist = string.Empty;
+                this.PlaybackType = MediaPlaybackType.Unknown;
+                this.ThumbnailInfo = null;
+                this._trackKey = null;
+            }
+
+            mediaChanged = oldMedia != (this.HasProperties, this.Name, this.Artist, this.PlaybackType);
+        }
+
+        if (MediaUpdatePolicy.ShouldRaisePlaybackChanged(trigger, playbackChanged))
         {
             this.PlaybackInfoChanged?.Invoke(this, EventArgs.Empty);
         }
-        if (updateMediaProperties)
+
+        if (MediaUpdatePolicy.ShouldRaiseMediaChanged(trigger, mediaChanged))
         {
             this.MediaPropertiesUpdated?.Invoke(this, EventArgs.Empty);
         }
@@ -347,6 +380,6 @@ internal sealed partial class MediaSource : BaseObservable, IDisposable
 
     public void Update()
     {
-        this.TriggerUpdate(true, true);
+        this.TriggerUpdate(MediaUpdateTrigger.All);
     }
 }
