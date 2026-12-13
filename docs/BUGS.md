@@ -8,6 +8,18 @@ No known implementation defects are currently open. Host-only AI and COM behavio
 still requires the manual acceptance described in `RUNBOOK.md`; that boundary is a
 verification limitation, not an unconfirmed bug.
 
+## Resolved on 2026-12-12
+
+- The Media Controls Dock band stopped following Spotify: it kept an old title for minutes
+  while a fresh media-session subscriber saw every change. A heap dump showed
+  `MediaService.CurrentSource` was an untracked `MediaSource` (created by
+  `CurrentSessionChanged` before the refresh tracked the session, then kept because the
+  setter compared app IDs), and both copies held the stale title. Every source now lives in
+  one tracked set, the current source is picked from it by reference, and each source
+  re-reads its session on media, playback, and timeline events and on session swaps,
+  applying only the newest read. The exact trigger that silenced the old subscription was
+  not isolated; the band now recovers within one timeline update (a few seconds).
+
 ## Resolved on 2026-12-07 (extension overhaul)
 
 - The NPU Clipboard keeper was still recording next to Windowsill's Stash, which had
