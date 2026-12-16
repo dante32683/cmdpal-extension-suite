@@ -4,9 +4,28 @@ This is the active issue ledger for the monorepo.
 
 ## Open
 
-No known implementation defects are currently open. Host-only AI and COM behavior
-still requires the manual acceptance described in `RUNBOOK.md`; that boundary is a
-verification limitation, not an unconfirmed bug.
+### BUG-023: the Dock goes blank after a slow wake, and one reload may not bring it back
+
+Seen 2026-12-16 (host log `%LOCALAPPDATA%\Microsoft\PowerToys\CmdPal\Logs\0.102.3290.0\Log_2026-12-16.log`):
+
+1. The laptop woke at 15:33 with the CPU and disk saturated. `DockExtension` missed the
+   host's 10 s start window and its 70 s background window, so the host dropped every band.
+   DCOM then logged its 120 s registration timeouts for three of the four class IDs. The
+   process did come up, at about 15:40:36, but the host had stopped waiting for it.
+2. A reload at 15:42:25 connected to that same process (its own log shows no new start), and
+   15 to 25 s later every call failed with `0x800706BE` (the server process went away). No
+   crash was recorded. A second reload at 15:50 started a fresh process and all bands loaded.
+
+Likely cause of step 2, not yet reproduced: the host disposes the old extensions on reload,
+`ExtensionHostRunner` (JPSoftworks toolkit 0.5.0) then shuts the process down, and the new
+activations had already attached to it. To confirm, reload twice in quick succession and
+compare the process ID and exit time with the host log. The fix would be to stop accepting
+activations (revoke the class objects) before the shutdown begins, or to exit at once.
+
+Until then: run `Start-Process 'x-cmdpal://reload'` once no `DockExtension` process is left.
+
+Host-only AI and COM behavior still requires the manual acceptance described in
+`RUNBOOK.md`; that boundary is a verification limitation, not an unconfirmed bug.
 
 ## Resolved on 2026-12-12
 
